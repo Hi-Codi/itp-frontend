@@ -3,11 +3,12 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
+import { DIFF_LEVELS, diffTag } from '@/utils/difficulty'
 
 interface Problem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
   tags: string[]
   timeLimit: number
   memoryLimit: number
@@ -20,12 +21,6 @@ const loading = ref(false)
 const list = ref<Problem[]>([])
 const total = ref(0)
 const query = reactive({ keyword: '', difficulty: '', tag: '', kind: '', page: 1, pageSize: 10 })
-
-const difficultyMap: Record<string, { label: string; type: 'success' | 'warning' | 'danger' }> = {
-  easy: { label: '简单', type: 'success' },
-  medium: { label: '中等', type: 'warning' },
-  hard: { label: '困难', type: 'danger' },
-}
 
 async function fetchList() {
   loading.value = true
@@ -76,9 +71,7 @@ onMounted(fetchList)
           style="width: 120px"
           @change="onSearch"
         >
-          <el-option label="简单" value="easy" />
-          <el-option label="中等" value="medium" />
-          <el-option label="困难" value="hard" />
+          <el-option v-for="lv in DIFF_LEVELS" :key="lv" :label="`难度 ${lv}`" :value="lv" />
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -103,9 +96,7 @@ onMounted(fetchList)
       </el-table-column>
       <el-table-column label="难度" width="100">
         <template #default="{ row }">
-          <el-tag :type="difficultyMap[row.difficulty]?.type">
-            {{ difficultyMap[row.difficulty]?.label || row.difficulty }}
-          </el-tag>
+          <el-tag :type="diffTag(row.difficulty).type">{{ diffTag(row.difficulty).label }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="标签" min-width="180">

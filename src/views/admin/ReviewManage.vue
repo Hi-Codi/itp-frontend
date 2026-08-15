@@ -7,7 +7,7 @@ import http from '@/api/http'
 interface ReviewProblem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
   tags: string[]
   createdBy: number | null
   createdAt: string

@@ -11,7 +11,7 @@ interface Stats {
   solvedProblems: number
   acceptRate: number
   trend: { date: string; count: number }[]
-  difficulty: { easy: number; medium: number; hard: number }
+  difficulty: { level: number; count: number }[]
   language?: { language: string; count: number }[]
 }
 
@@ -55,17 +55,16 @@ function renderCharts(data: Stats) {
       title: { text: '已通过题目难度分布', textStyle: { fontSize: 14 } },
       tooltip: {},
       grid: { left: 40, right: 16, top: 40, bottom: 28 },
-      xAxis: { type: 'category', data: ['简单', '中等', '困难'] },
+      xAxis: { type: 'category', data: data.difficulty.map((d) => d.level) },
       yAxis: { type: 'value', minInterval: 1 },
       series: [
         {
           type: 'bar',
-          barWidth: 40,
-          data: [
-            { value: data.difficulty.easy, itemStyle: { color: '#67c23a' } },
-            { value: data.difficulty.medium, itemStyle: { color: '#e6a23c' } },
-            { value: data.difficulty.hard, itemStyle: { color: '#f56c6c' } },
-          ],
+          barWidth: 32,
+          data: data.difficulty.map((d) => ({
+            value: d.count,
+            itemStyle: { color: d.level <= 3 ? '#67c23a' : d.level <= 6 ? '#e6a23c' : '#f56c6c' },
+          })),
         },
       ],
     })

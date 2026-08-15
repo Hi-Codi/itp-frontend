@@ -8,7 +8,7 @@ import http from '@/api/http'
 interface Problem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
   status: string
   isPublic: boolean
   tags: string[]
@@ -55,6 +55,12 @@ async function submitReview(row: Problem) {
   fetchList()
 }
 
+async function clone(row: Problem) {
+  const data = await http.post<{ id: number }>(`/problems/${row.id}/clone`)
+  ElMessage.success(`已复制为新题目 #${data.id}`)
+  fetchList()
+}
+
 onMounted(fetchList)
 </script>
 
@@ -93,6 +99,7 @@ onMounted(fetchList)
           <el-button size="small" @click="router.push(`/teacher/problem/edit/${row.id}`)"
             >编辑</el-button
           >
+          <el-button size="small" type="primary" plain @click="clone(row)">复制</el-button>
           <el-button size="small" type="primary" plain @click="submitReview(row)">送审</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>

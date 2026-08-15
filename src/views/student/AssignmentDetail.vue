@@ -7,7 +7,7 @@ import http from '@/api/http'
 interface AssignProblem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
   timeLimit: number
   memoryLimit: number
 }

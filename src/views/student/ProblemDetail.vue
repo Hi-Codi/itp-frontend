@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import http from '@/api/http'
 import CodeEditor from '@/components/CodeEditor.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { diffTag } from '@/utils/difficulty'
 
 interface TestCase {
   id: number
@@ -23,7 +24,7 @@ interface Problem {
   sampleInput: string
   sampleOutput: string
   hint: string
-  difficulty: string
+  difficulty: number
   tags: string[]
   timeLimit: number
   memoryLimit: number
@@ -53,12 +54,6 @@ int main() {
 
 const defaultPython = `# 在这里编写你的代码
 `
-
-const difficultyMap: Record<string, { label: string; type: 'success' | 'warning' | 'danger' }> = {
-  easy: { label: '简单', type: 'success' },
-  medium: { label: '中等', type: 'warning' },
-  hard: { label: '困难', type: 'danger' },
-}
 
 const sampleCases = computed(() => problem.value?.testCases.filter((t) => t.isSample) ?? [])
 const hiddenCases = computed(() => problem.value?.testCases.filter((t) => !t.isSample) ?? [])
@@ -121,8 +116,8 @@ async function handleSubmit() {
           <div class="problem-head">
             <h2>{{ problem.id }}. {{ problem.title }}</h2>
             <div class="meta">
-              <el-tag :type="difficultyMap[problem.difficulty]?.type" size="small">
-                {{ difficultyMap[problem.difficulty]?.label || problem.difficulty }}
+              <el-tag :type="diffTag(problem.difficulty).type" size="small">
+                {{ diffTag(problem.difficulty).label }}
               </el-tag>
               <el-tag v-for="t in problem.tags" :key="t" size="small" type="info">
                 {{ t }}

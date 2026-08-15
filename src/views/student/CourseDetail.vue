@@ -5,11 +5,12 @@ import { useRoute, useRouter } from 'vue-router'
 import http from '@/api/http'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import PptPlayer from '@/components/PptPlayer.vue'
+import { diffTag } from '@/utils/difficulty'
 
 interface LessonProblem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
 }
 
 interface Lesson {
@@ -126,17 +127,11 @@ onMounted(async () => {
                   v-for="p in currentLesson.problems"
                   :key="p.id"
                   class="practice-item"
-                  :type="
-                    p.difficulty === 'hard'
-                      ? 'danger'
-                      : p.difficulty === 'medium'
-                        ? 'warning'
-                        : 'success'
-                  "
+                  :type="diffTag(p.difficulty).type"
                   effect="plain"
                   @click="goProblem(p.id)"
                 >
-                  {{ p.id }}. {{ p.title }}
+                  {{ p.id }}. {{ p.title }} · {{ diffTag(p.difficulty).label }}
                 </el-tag>
               </div>
             </template>

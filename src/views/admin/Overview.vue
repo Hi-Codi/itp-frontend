@@ -15,6 +15,7 @@ interface Overview {
 const data = ref<Overview | null>(null)
 const loading = ref(false)
 const judge = ref<{ pending: number; judging: number } | null>(null)
+const health = ref<{ ok: boolean; time: string } | null>(null)
 const exporting = ref(false)
 
 async function exportProblems() {
@@ -49,6 +50,8 @@ onMounted(async () => {
     data.value = d
     const j = await http.get<{ pending: number; judging: number }>('/stats/judge')
     judge.value = j
+    const h = await http.get<{ ok: boolean; time: string }>('/health')
+    health.value = h
   } catch {
     ElMessage.error('加载概览数据失败')
   } finally {
@@ -89,7 +92,17 @@ onMounted(async () => {
     <el-card shadow="never" style="margin-top: 16px">
       <template #header>
         <div class="card-head">
-          <span>判题队列</span>
+          <span>
+            判题队列
+            <el-tag
+              v-if="health"
+              :type="health.ok ? 'success' : 'danger'"
+              size="small"
+              style="margin-left: 8px"
+            >
+              后端 {{ health.ok ? '正常' : '异常' }}
+            </el-tag>
+          </span>
           <el-button size="small" :loading="exporting" @click="exportProblems">
             导出题库 JSON
           </el-button>

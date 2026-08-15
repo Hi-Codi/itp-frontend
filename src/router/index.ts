@@ -148,6 +148,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '学生统计' },
       },
       {
+        path: 'templates',
+        name: 'teacher-templates',
+        component: () => import('@/views/teacher/ProblemTemplateManage.vue'),
+        meta: { title: '题组模板' },
+      },
+      {
         path: 'profile',
         name: 'teacher-profile',
         component: () => import('@/views/teacher/Profile.vue'),
@@ -192,6 +198,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '题目管理' },
       },
       {
+        path: 'tags',
+        name: 'admin-tags',
+        component: () => import('@/views/admin/TagManage.vue'),
+        meta: { title: '标签管理' },
+      },
+      {
+        path: 'recycle',
+        name: 'admin-recycle',
+        component: () => import('@/views/admin/RecycleBin.vue'),
+        meta: { title: '回收站' },
+      },
+      {
         path: 'courses',
         name: 'admin-courses',
         component: () => import('@/views/teacher/CourseManage.vue'),
@@ -208,6 +226,18 @@ const routes: RouteRecordRaw[] = [
         name: 'admin-contests',
         component: () => import('@/views/teacher/ContestManage.vue'),
         meta: { title: '比赛管理' },
+      },
+      {
+        path: 'announcements',
+        name: 'admin-announcements',
+        component: () => import('@/views/admin/AnnouncementManage.vue'),
+        meta: { title: '公告管理' },
+      },
+      {
+        path: 'logs',
+        name: 'admin-logs',
+        component: () => import('@/views/admin/AuditLogs.vue'),
+        meta: { title: '操作日志' },
       },
       {
         path: 'settings',

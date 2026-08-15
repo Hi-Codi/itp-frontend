@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import PortalSwitcher from '@/components/PortalSwitcher.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -55,6 +56,7 @@ function handleCommand(cmd: string) {
         <div class="page-title">{{ $route.meta.title }}</div>
         <div class="right">
           <NotificationBell />
+          <ThemeToggle />
           <PortalSwitcher />
           <el-dropdown @command="handleCommand">
             <span class="user">

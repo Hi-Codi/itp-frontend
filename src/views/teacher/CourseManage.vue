@@ -8,6 +8,7 @@ import FileUpload from '@/components/FileUpload.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import PptPlayer from '@/components/PptPlayer.vue'
 import { useAuthStore } from '@/stores/auth'
+import { diffTag } from '@/utils/difficulty'
 
 interface Lesson {
   id: number
@@ -18,7 +19,7 @@ interface Lesson {
   pptUrl: string
   sortOrder: number
   completedCount?: number
-  problems?: { id: number; title: string; difficulty: string }[]
+  problems?: { id: number; title: string; difficulty: number }[]
 }
 
 interface Course {
@@ -360,17 +361,11 @@ onMounted(fetchList)
               v-for="p in lessonView.problems"
               :key="p.id"
               class="practice-item"
-              :type="
-                p.difficulty === 'hard'
-                  ? 'danger'
-                  : p.difficulty === 'medium'
-                    ? 'warning'
-                    : 'success'
-              "
+              :type="diffTag(p.difficulty).type"
               effect="plain"
               @click="goProblem(p.id)"
             >
-              {{ p.id }}. {{ p.title }}
+              {{ p.id }}. {{ p.title }} · {{ diffTag(p.difficulty).label }}
             </el-tag>
           </div>
         </template>

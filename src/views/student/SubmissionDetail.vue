@@ -35,6 +35,7 @@ const route = useRoute()
 const id = Number(route.params.id)
 const loading = ref(false)
 const sub = ref<Submission | null>(null)
+const history = ref<{ id: number; status: string; score: number; submittedAt: string }[]>([])
 let timer: number | null = null
 
 const statusMap: Record<
@@ -67,8 +68,20 @@ const detailStatusMap: Record<
 async function fetchDetail() {
   const data = await http.get<Submission>(`/submissions/${id}`)
   sub.value = data
+  fetchHistory(data.problemId)
   if (data.status === 'pending' || data.status === 'judging') {
     timer = window.setTimeout(fetchDetail, 2000)
+  }
+}
+
+async function fetchHistory(problemId: number) {
+  try {
+    const data = await http.get<{
+      list: { id: number; status: string; score: number; submittedAt: string }[]
+    }>('/submissions', { params: { problemId, pageSize: 10 } })
+    history.value = data.list
+  } catch {
+    history.value = []
   }
 }
 
@@ -107,6 +120,25 @@ onBeforeUnmount(() => {
         <span>语言：{{ sub.language === 'cpp' ? 'C++' : 'Python' }}</span>
         <span>提交人：{{ sub.username }}</span>
         <span>时间：{{ sub.submittedAt }}</span>
+      </div>
+
+      <div v-if="history.length" class="history">
+        <h4>该题历史提交</h4>
+        <div class="history-list">
+          <span
+            v-for="h in history"
+            :key="h.id"
+            class="history-item"
+            :class="{ current: h.id === sub.id }"
+            @click="$router.push(`/student/submissions/${h.id}`)"
+          >
+            #{{ h.id }}
+            <el-tag :type="statusMap[h.status]?.type" size="small">
+              {{ statusMap[h.status]?.label || h.status }}
+            </el-tag>
+            {{ h.score }} 分 · {{ h.submittedAt.slice(0, 16).replace('T', ' ') }}
+          </span>
+        </div>
       </div>
 
       <h4>评测详情</h4>
@@ -156,6 +188,30 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   color: #606266;
   margin-bottom: 8px;
+}
+.history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.history-item {
+  padding: 4px 10px;
+  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.history-item:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+.history-item.current {
+  border-color: #409eff;
+  background: #ecf5ff;
 }
 .code-box {
   height: 420px;

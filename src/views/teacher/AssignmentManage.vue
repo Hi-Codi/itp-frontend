@@ -214,6 +214,34 @@ async function viewScoreboard(row: Assignment) {
   })
 }
 
+interface TemplateItem {
+  id: number
+  name: string
+  problemCount: number
+  problems: { id: number; title: string }[]
+}
+const templateDialog = ref(false)
+const templates = ref<TemplateItem[]>([])
+const selectedTemplate = ref<number | null>(null)
+
+async function openTemplatePicker() {
+  try {
+    templates.value = await http.get<TemplateItem[]>('/templates')
+  } catch {
+    templates.value = []
+  }
+  selectedTemplate.value = null
+  templateDialog.value = true
+}
+
+function applyTemplate() {
+  const tpl = templates.value.find((t) => t.id === selectedTemplate.value)
+  if (!tpl) return ElMessage.warning('请选择一个模板')
+  form.problemIds = tpl.problems.map((p) => p.id)
+  templateDialog.value = false
+  ElMessage.success(`已套用模板「${tpl.name}」，共 ${tpl.problemCount} 题`)
+}
+
 onMounted(() => {
   fetchList()
   fetchClassOptions()
@@ -300,19 +328,37 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item label="包含题目">
-          <el-select v-model="form.problemIds" multiple filterable style="width: 100%">
-            <el-option
-              v-for="p in problemOptions"
-              :key="p.id"
-              :label="`${p.id}. ${p.title}`"
-              :value="p.id"
-            />
-          </el-select>
+          <div style="display: flex; gap: 8px; width: 100%">
+            <el-select v-model="form.problemIds" multiple filterable style="flex: 1">
+              <el-option
+                v-for="p in problemOptions"
+                :key="p.id"
+                :label="`${p.id}. ${p.title}`"
+                :value="p.id"
+              />
+            </el-select>
+            <el-button @click="openTemplatePicker">从模板加载</el-button>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="templateDialog" title="从题组模板加载" width="520px">
+      <el-select v-model="selectedTemplate" placeholder="选择模板" style="width: 100%">
+        <el-option
+          v-for="t in templates"
+          :key="t.id"
+          :label="`${t.name}（${t.problemCount} 题）`"
+          :value="t.id"
+        />
+      </el-select>
+      <template #footer>
+        <el-button @click="templateDialog = false">取消</el-button>
+        <el-button type="primary" @click="applyTemplate">套用</el-button>
       </template>
     </el-dialog>
   </el-card>

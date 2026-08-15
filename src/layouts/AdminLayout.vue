@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import PortalSwitcher from '@/components/PortalSwitcher.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -40,6 +41,14 @@ function handleCommand(cmd: string) {
           <el-icon><Collection /></el-icon>
           <span>题目管理</span>
         </el-menu-item>
+        <el-menu-item index="/admin/tags">
+          <el-icon><CollectionTag /></el-icon>
+          <span>标签管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/recycle">
+          <el-icon><Delete /></el-icon>
+          <span>回收站</span>
+        </el-menu-item>
         <el-menu-item index="/admin/classes">
           <el-icon><School /></el-icon>
           <span>班级管理</span>
@@ -56,6 +65,14 @@ function handleCommand(cmd: string) {
           <el-icon><Trophy /></el-icon>
           <span>比赛管理</span>
         </el-menu-item>
+        <el-menu-item index="/admin/announcements">
+          <el-icon><Bell /></el-icon>
+          <span>公告管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/logs">
+          <el-icon><Tickets /></el-icon>
+          <span>操作日志</span>
+        </el-menu-item>
         <el-menu-item index="/admin/settings">
           <el-icon><Setting /></el-icon>
           <span>系统配置</span>
@@ -67,6 +84,7 @@ function handleCommand(cmd: string) {
         <div class="page-title">{{ $route.meta.title }}</div>
         <div class="right">
           <NotificationBell />
+          <ThemeToggle />
           <PortalSwitcher />
           <el-dropdown @command="handleCommand">
             <span class="user">
@@ -91,18 +109,35 @@ function handleCommand(cmd: string) {
 
 <script lang="ts">
 import {
+  Bell,
   Collection,
+  CollectionTag,
+  Delete,
   Notebook,
   Odometer,
   Reading,
   School,
   Setting,
   Stamp,
+  Tickets,
   Trophy,
   User,
   UserFilled,
 } from '@element-plus/icons-vue'
-export default { components: { Odometer, School, Setting, Stamp, User, UserFilled } }
+export default {
+  components: {
+    Bell,
+    CollectionTag,
+    Delete,
+    Odometer,
+    School,
+    Setting,
+    Stamp,
+    Tickets,
+    User,
+    UserFilled,
+  },
+}
 </script>
 
 <style scoped>

@@ -7,7 +7,7 @@ import http from '@/api/http'
 interface ContestProblem {
   id: number
   title: string
-  difficulty: string
+  difficulty: number
   score: number
   timeLimit: number
   memoryLimit: number

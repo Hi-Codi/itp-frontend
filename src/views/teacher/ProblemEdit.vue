@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import http from '@/api/http'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { DIFF_LEVELS, diffLabel } from '@/utils/difficulty'
 
 interface TestCase {
   id?: number
@@ -19,7 +20,7 @@ const id = route.params.id ? Number(route.params.id) : null
 
 const loading = ref(false)
 const saving = ref(false)
-const tagInput = ref('')
+const tagOptions = ref<string[]>([])
 const previewVisible = ref(false)
 const previewContent = ref('')
 
@@ -36,7 +37,7 @@ const form = reactive({
   sampleInput: '',
   sampleOutput: '',
   hint: '',
-  difficulty: 'easy',
+  difficulty: 1,
   tags: [] as string[],
   timeLimit: 1000,
   memoryLimit: 256,
@@ -46,6 +47,15 @@ const form = reactive({
 const testCases = ref<TestCase[]>([])
 
 onMounted(async () => {
+  // 加载预定义标签（用于多选）
+  http
+    .get<{ id: number; name: string }[]>('/tags')
+    .then((d) => {
+      tagOptions.value = (Array.isArray(d) ? d : []).map((t) => t.name)
+    })
+    .catch(() => {
+      tagOptions.value = []
+    })
   if (id) {
     loading.value = true
     try {
@@ -57,7 +67,7 @@ onMounted(async () => {
         sampleInput: string
         sampleOutput: string
         hint: string
-        difficulty: string
+        difficulty: number
         tags: string[]
         timeLimit: number
         memoryLimit: number
@@ -84,12 +94,6 @@ onMounted(async () => {
     }
   }
 })
-
-function addTag() {
-  const v = tagInput.value.trim()
-  if (v && !form.tags.includes(v)) form.tags.push(v)
-  tagInput.value = ''
-}
 
 async function save() {
   if (!form.title) {
@@ -162,9 +166,12 @@ async function removeTestCase(index: number) {
         <el-col :span="5">
           <el-form-item label="难度">
             <el-select v-model="form.difficulty" style="width: 100%">
-              <el-option label="简单" value="easy" />
-              <el-option label="中等" value="medium" />
-              <el-option label="困难" value="hard" />
+              <el-option
+                v-for="lv in DIFF_LEVELS"
+                :key="lv"
+                :label="`${lv}（${diffLabel(lv)}）`"
+                :value="lv"
+              />
             </el-select>
           </el-form-item>
         </el-col>
@@ -176,23 +183,17 @@ async function removeTestCase(index: number) {
       </el-row>
 
       <el-form-item label="标签">
-        <div class="tags-row">
-          <el-tag
-            v-for="t in form.tags"
-            :key="t"
-            closable
-            @close="form.tags = form.tags.filter((x) => x !== t)"
-          >
-            {{ t }}
-          </el-tag>
-          <el-input
-            v-model="tagInput"
-            placeholder="输入后回车添加"
-            style="width: 180px"
-            @keyup.enter="addTag"
-            @blur="addTag"
-          />
-        </div>
+        <el-select
+          v-model="form.tags"
+          multiple
+          filterable
+          allow-create
+          default-first-option
+          placeholder="从预定义标签中选择，或直接输入新标签后回车"
+          style="width: 100%"
+        >
+          <el-option v-for="t in tagOptions" :key="t" :label="t" :value="t" />
+        </el-select>
       </el-form-item>
 
       <el-form-item>
@@ -287,13 +288,6 @@ async function removeTestCase(index: number) {
 </template>
 
 <style scoped>
-.tags-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  width: 100%;
-}
 .actions {
   margin-top: 16px;
   display: flex;

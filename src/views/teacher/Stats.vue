@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
+import { downloadCsv } from '@/utils/csv'
 
 interface StudentOption {
   id: number
@@ -80,6 +82,7 @@ onMounted(async () => {
     students.value = []
   }
   loadProblemOptions()
+  loadClassCompare()
 })
 
 async function onSelect(id: number) {
@@ -94,6 +97,56 @@ async function onSelect(id: number) {
     submissions.value = subs
   } finally {
     loading.value = false
+  }
+}
+
+interface ArchiveData {
+  user: {
+    id: number
+    username: string
+    name: string
+    email: string
+    classId: number | null
+    createdAt: string
+  }
+  stats: { submissions: number; accepted: number; solvedProblems: number }
+  recent: { problemId: number; status: string; score: number; submittedAt: string }[]
+}
+
+async function exportArchive() {
+  if (!selectedId.value) return
+  const data = await http.get<ArchiveData>(`/stats/student/${selectedId.value}/archive`)
+  const rows: (string | number)[][] = [
+    ['学号', data.user.id],
+    ['用户名', data.user.username],
+    ['姓名', data.user.name],
+    ['邮箱', data.user.email],
+    ['班级ID', data.user.classId ?? ''],
+    ['总提交', data.stats.submissions],
+    ['通过提交', data.stats.accepted],
+    ['已通过题目', data.stats.solvedProblems],
+    [],
+    ['题目ID', '状态', '得分', '提交时间'],
+    ...data.recent.map((r) => [r.problemId, r.status, r.score, r.submittedAt]),
+  ]
+  downloadCsv(`学生档案-${data.user.username}.csv`, rows)
+  ElMessage.success('档案已导出')
+}
+
+interface ClassCompare {
+  id: number
+  name: string
+  studentCount: number
+  submissionCount: number
+  acCount: number
+}
+const classCompare = ref<ClassCompare[]>([])
+
+async function loadClassCompare() {
+  try {
+    classCompare.value = await http.get<ClassCompare[]>('/stats/classes/compare')
+  } catch {
+    classCompare.value = []
   }
 }
 </script>
@@ -117,6 +170,7 @@ async function onSelect(id: number) {
       <el-button type="primary" :disabled="!selectedId" @click="onSelect(selectedId!)">
         查看统计
       </el-button>
+      <el-button :disabled="!selectedId" @click="exportArchive">导出档案 CSV</el-button>
     </div>
 
     <template v-if="stats">
@@ -222,6 +276,34 @@ async function onSelect(id: number) {
         </div>
       </el-col>
     </el-row>
+
+    <el-divider content-position="left">班级横向对比</el-divider>
+    <el-button size="small" style="margin-bottom: 12px" @click="loadClassCompare">
+      刷新班级对比
+    </el-button>
+    <el-table v-if="classCompare.length" :data="classCompare" size="small">
+      <el-table-column prop="name" label="班级" min-width="160" />
+      <el-table-column prop="studentCount" label="学生数" width="100" />
+      <el-table-column prop="submissionCount" label="总提交" width="100" />
+      <el-table-column prop="acCount" label="AC 学生数" width="110" />
+      <el-table-column label="AC 率" width="120">
+        <template #default="{ row }">
+          <el-tag
+            :type="
+              (row.acCount / Math.max(row.studentCount, 1)) * 100 >= 50 ? 'success' : 'warning'
+            "
+            size="small"
+          >
+            {{ ((row.acCount / Math.max(row.studentCount, 1)) * 100).toFixed(1) }}%
+          </el-tag>
+        </template>
+      </el-table-column>
+    </el-table>
+    <el-empty
+      v-else-if="!classCompare.length"
+      description="暂无班级数据（教师仅统计所带班级）"
+      :image-size="60"
+    />
   </el-card>
 </template>
 

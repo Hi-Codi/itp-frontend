@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import PortalSwitcher from '@/components/PortalSwitcher.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -48,6 +49,10 @@ function handleCommand(cmd: string) {
           <el-icon><DataAnalysis /></el-icon>
           <span>学生统计</span>
         </el-menu-item>
+        <el-menu-item index="/teacher/templates">
+          <el-icon><Files /></el-icon>
+          <span>题组模板</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
@@ -55,6 +60,7 @@ function handleCommand(cmd: string) {
         <div class="page-title">{{ $route.meta.title }}</div>
         <div class="right">
           <NotificationBell />
+          <ThemeToggle />
           <PortalSwitcher />
           <el-dropdown @command="handleCommand">
             <span class="user">
@@ -81,6 +87,7 @@ function handleCommand(cmd: string) {
 import {
   Collection,
   DataAnalysis,
+  Files,
   Notebook,
   Reading,
   School,
@@ -88,7 +95,7 @@ import {
   UserFilled,
 } from '@element-plus/icons-vue'
 export default {
-  components: { Collection, DataAnalysis, Notebook, Reading, School, Trophy, UserFilled },
+  components: { Collection, DataAnalysis, Files, Notebook, Reading, School, Trophy, UserFilled },
 }
 </script>
 
