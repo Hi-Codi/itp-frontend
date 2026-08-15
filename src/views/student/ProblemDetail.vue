@@ -28,6 +28,8 @@ interface Problem {
   timeLimit: number
   memoryLimit: number
   testCases: TestCase[]
+  isFavorite?: boolean
+  isWrong?: boolean
 }
 
 const route = useRoute()
@@ -76,6 +78,20 @@ function changeLanguage(lang: string) {
   code.value = lang === 'python' ? defaultPython : defaultCpp
 }
 
+async function toggleFavorite() {
+  if (!problem.value) return
+  const data = await http.post<{ isFavorite: boolean }>(`/problems/${problemId}/favorite`)
+  problem.value.isFavorite = data.isFavorite
+  ElMessage.success(data.isFavorite ? '已收藏' : '已取消收藏')
+}
+
+async function toggleWrong() {
+  if (!problem.value) return
+  const data = await http.post<{ isWrong: boolean }>(`/problems/${problemId}/wrong`)
+  problem.value.isWrong = data.isWrong
+  ElMessage.success(data.isWrong ? '已标记为错题' : '已取消错题标记')
+}
+
 async function handleSubmit() {
   if (!code.value.trim()) {
     ElMessage.warning('请先编写代码')
@@ -110,6 +126,22 @@ async function handleSubmit() {
               <el-tag v-for="t in problem.tags" :key="t" size="small" type="info">
                 {{ t }}
               </el-tag>
+              <el-button
+                size="small"
+                :type="problem.isFavorite ? 'warning' : 'default'"
+                plain
+                @click="toggleFavorite"
+              >
+                {{ problem.isFavorite ? '★ 已收藏' : '☆ 收藏' }}
+              </el-button>
+              <el-button
+                size="small"
+                :type="problem.isWrong ? 'danger' : 'default'"
+                plain
+                @click="toggleWrong"
+              >
+                {{ problem.isWrong ? '已标错题' : '标为错题' }}
+              </el-button>
               <span class="limit"
                 >时间限制 {{ problem.timeLimit }}ms · 内存限制 {{ problem.memoryLimit }}MB</span
               >

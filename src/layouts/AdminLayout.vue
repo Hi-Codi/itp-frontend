@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 
+import BrandLogo from '@/components/BrandLogo.vue'
+import PortalSwitcher from '@/components/PortalSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -10,8 +12,6 @@ function handleCommand(cmd: string) {
   if (cmd === 'logout') {
     auth.logout()
     router.push('/login')
-  } else if (cmd === 'teacher') {
-    router.push('/teacher/problems')
   } else if (cmd === 'profile') {
     router.push('/admin/profile')
   }
@@ -21,7 +21,7 @@ function handleCommand(cmd: string) {
 <template>
   <el-container class="layout">
     <el-aside width="220px" class="aside">
-      <div class="logo">HiCodi ITP · 管理</div>
+      <div class="logo"><BrandLogo size="18px" /><span class="logo-sub">· 管理</span></div>
       <el-menu :default-active="$route.path" router class="menu">
         <el-menu-item index="/admin/overview">
           <el-icon><Odometer /></el-icon>
@@ -64,19 +64,21 @@ function handleCommand(cmd: string) {
     <el-container>
       <el-header class="header">
         <div class="page-title">{{ $route.meta.title }}</div>
-        <el-dropdown @command="handleCommand">
-          <span class="user">
-            <el-icon><UserFilled /></el-icon>
-            {{ auth.user?.name || auth.user?.username }}
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="profile">个人资料</el-dropdown-item>
-              <el-dropdown-item command="teacher">教师端入口</el-dropdown-item>
-              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="right">
+          <PortalSwitcher />
+          <el-dropdown @command="handleCommand">
+            <span class="user">
+              <el-icon><UserFilled /></el-icon>
+              {{ auth.user?.name || auth.user?.username }}
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-header>
       <el-main class="main">
         <router-view />
@@ -111,12 +113,16 @@ export default { components: { Odometer, School, Setting, Stamp, User, UserFille
 }
 .logo {
   height: 60px;
-  line-height: 60px;
-  text-align: center;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   background: #263445;
+}
+.logo-sub {
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
 }
 .menu {
   border-right: none;
@@ -136,6 +142,10 @@ export default { components: { Odometer, School, Setting, Stamp, User, UserFille
   justify-content: space-between;
   border-bottom: 1px solid #e4e7ed;
   background: #fff;
+}
+.right {
+  display: flex;
+  align-items: center;
 }
 .page-title {
   font-size: 18px;

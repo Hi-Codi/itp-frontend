@@ -11,13 +11,14 @@ interface Problem {
   tags: string[]
   timeLimit: number
   memoryLimit: number
+  myStatus?: string
 }
 
 const router = useRouter()
 const loading = ref(false)
 const list = ref<Problem[]>([])
 const total = ref(0)
-const query = reactive({ keyword: '', difficulty: '', tag: '', page: 1, pageSize: 10 })
+const query = reactive({ keyword: '', difficulty: '', tag: '', kind: '', page: 1, pageSize: 10 })
 
 const difficultyMap: Record<string, { label: string; type: 'success' | 'warning' | 'danger' }> = {
   easy: { label: '简单', type: 'success' },
@@ -50,6 +51,12 @@ onMounted(fetchList)
 
 <template>
   <el-card shadow="never">
+    <el-radio-group v-model="query.kind" @change="onSearch" style="margin-bottom: 16px">
+      <el-radio-button value="">全部题目</el-radio-button>
+      <el-radio-button value="favorite">我的收藏</el-radio-button>
+      <el-radio-button value="wrong">错题本</el-radio-button>
+    </el-radio-group>
+
     <el-form inline>
       <el-form-item>
         <el-input
@@ -81,6 +88,15 @@ onMounted(fetchList)
     <el-table :data="list" v-loading="loading" @row-click="openProblem" class="clickable">
       <el-table-column prop="id" label="编号" width="80" />
       <el-table-column prop="title" label="题目" min-width="200" />
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <el-tag v-if="row.myStatus === 'accepted'" type="success" size="small">已通过</el-tag>
+          <el-tag v-else-if="row.myStatus === 'attempted'" type="warning" size="small"
+            >已提交</el-tag
+          >
+          <el-tag v-else type="info" size="small">未做</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="难度" width="100">
         <template #default="{ row }">
           <el-tag :type="difficultyMap[row.difficulty]?.type">

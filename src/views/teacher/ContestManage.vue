@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 
 interface ProblemOption {
   id: number
   title: string
+}
+
+interface StudentOption {
+  id: number
+  username: string
+  name: string
 }
 
 interface Contest {
@@ -17,6 +24,7 @@ interface Contest {
   endTime: string
   isPublic: boolean
   classId: number | null
+  classIds?: number[]
 }
 
 const list = ref<Contest[]>([])
@@ -26,6 +34,10 @@ const saving = ref(false)
 const editingId = ref<number | null>(null)
 const problemOptions = ref<ProblemOption[]>([])
 const classOptions = ref<{ id: number; name: string }[]>([])
+const studentOptions = ref<StudentOption[]>([])
+
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.role === 'admin')
 
 const form = reactive({
   title: '',
@@ -33,12 +45,18 @@ const form = reactive({
   startTime: '',
   endTime: '',
   isPublic: true,
-  classId: null as number | null,
+  classIds: [] as number[],
+  userIds: [] as number[],
   problemIds: [] as number[],
 })
 
 const defaultStart = () => new Date(Date.now()).toISOString().slice(0, 16)
 const defaultEnd = () => new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString().slice(0, 16)
+
+function classNames(ids?: number[]) {
+  if (!ids || !ids.length) return '—'
+  return ids.map((id) => classOptions.value.find((c) => c.id === id)?.name ?? `#${id}`).join('、')
+}
 
 async function fetchList() {
   loading.value = true
@@ -60,6 +78,11 @@ async function fetchClassOptions() {
   classOptions.value = data
 }
 
+async function fetchStudentOptions() {
+  const data = await http.get<StudentOption[]>('/classes/students')
+  studentOptions.value = data
+}
+
 function openCreate() {
   editingId.value = null
   Object.assign(form, {
@@ -68,12 +91,14 @@ function openCreate() {
     startTime: defaultStart(),
     endTime: defaultEnd(),
     isPublic: true,
-    classId: null,
+    classIds: [],
+    userIds: [],
     problemIds: [],
   })
   dialogVisible.value = true
   fetchProblemOptions()
   fetchClassOptions()
+  if (isAdmin.value) fetchStudentOptions()
 }
 
 async function openEdit(row: Contest) {
@@ -84,7 +109,8 @@ async function openEdit(row: Contest) {
     startTime: string
     endTime: string
     isPublic: boolean
-    classId: number | null
+    classIds: number[]
+    userIds: number[]
     problems: ProblemOption[]
   }>(`/contests/${row.id}`)
   Object.assign(form, {
@@ -93,12 +119,14 @@ async function openEdit(row: Contest) {
     startTime: detail.startTime.slice(0, 16),
     endTime: detail.endTime.slice(0, 16),
     isPublic: detail.isPublic,
-    classId: detail.classId,
+    classIds: detail.classIds ?? [],
+    userIds: detail.userIds ?? [],
     problemIds: detail.problems.map((p) => p.id),
   })
   dialogVisible.value = true
   fetchProblemOptions()
   fetchClassOptions()
+  if (isAdmin.value) fetchStudentOptions()
 }
 
 async function save() {
@@ -114,7 +142,8 @@ async function save() {
       startTime: new Date(form.startTime).toISOString(),
       endTime: new Date(form.endTime).toISOString(),
       isPublic: form.isPublic,
-      classId: form.classId,
+      classIds: form.classIds,
+      userIds: form.userIds,
     }
     let contestId = editingId.value
     if (editingId.value) {
@@ -154,7 +183,10 @@ async function viewRanking(row: Contest) {
   )
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  fetchList()
+  fetchClassOptions()
+})
 </script>
 
 <template>
@@ -165,7 +197,11 @@ onMounted(fetchList)
     <el-table :data="list" v-loading="loading">
       <el-table-column prop="id" label="编号" width="80" />
       <el-table-column prop="title" label="标题" min-width="180" />
-      <el-table-column prop="classId" label="班级" width="80" />
+      <el-table-column label="分配班级" min-width="140">
+        <template #default="{ row }">
+          {{ classNames(row.classIds ?? (row.classId ? [row.classId] : [])) }}
+        </template>
+      </el-table-column>
       <el-table-column prop="startTime" label="开始时间" width="170" />
       <el-table-column prop="endTime" label="结束时间" width="170" />
       <el-table-column label="公开" width="90">
@@ -184,7 +220,7 @@ onMounted(fetchList)
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑比赛' : '新建比赛'" width="560px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑比赛' : '新建比赛'" width="600px">
       <el-form :model="form" label-width="90px">
         <el-form-item label="标题">
           <el-input v-model="form.title" />
@@ -212,8 +248,32 @@ onMounted(fetchList)
           <el-switch v-model="form.isPublic" />
         </el-form-item>
         <el-form-item label="分配班级">
-          <el-select v-model="form.classId" clearable placeholder="选择班级" style="width: 100%">
+          <el-select
+            v-model="form.classIds"
+            multiple
+            clearable
+            filterable
+            placeholder="选择班级（可多选）"
+            style="width: 100%"
+          >
             <el-option v-for="c in classOptions" :key="c.id" :label="c.name" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="isAdmin" label="单独分配学生">
+          <el-select
+            v-model="form.userIds"
+            multiple
+            clearable
+            filterable
+            placeholder="选择学生（可多选，可不选）"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="s in studentOptions"
+              :key="s.id"
+              :label="s.name ? `${s.name}（${s.username}）` : s.username"
+              :value="s.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="包含题目">

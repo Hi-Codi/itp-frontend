@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 
 interface ClassItem {
   id: number
@@ -43,6 +44,9 @@ const currentClass = ref<ClassItem | null>(null)
 const members = ref<Member[]>([])
 const memberLoading = ref(false)
 const addStudentId = ref<number | null>(null)
+
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.role === 'admin')
 
 async function fetchList() {
   loading.value = true
@@ -142,7 +146,7 @@ onMounted(fetchList)
 <template>
   <el-card shadow="never">
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新建班级</el-button>
+      <el-button v-if="isAdmin" type="primary" @click="openCreate">新建班级</el-button>
     </div>
     <el-table :data="list" v-loading="loading">
       <el-table-column prop="id" label="编号" width="80" />
@@ -152,13 +156,20 @@ onMounted(fetchList)
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
           <el-button size="small" type="success" plain @click="openMembers(row)">成员</el-button>
-          <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
+          <el-button v-if="isAdmin" size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button v-if="isAdmin" size="small" type="danger" plain @click="remove(row)"
+            >删除</el-button
+          >
         </template>
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑班级' : '新建班级'" width="520px">
+    <el-dialog
+      v-if="isAdmin"
+      v-model="dialogVisible"
+      :title="editingId ? '编辑班级' : '新建班级'"
+      width="520px"
+    >
       <el-form :model="form" label-width="90px">
         <el-form-item label="班级名称">
           <el-input v-model="form.name" />
@@ -182,7 +193,7 @@ onMounted(fetchList)
     </el-dialog>
 
     <el-dialog v-model="memberDialog" :title="`班级成员 - ${currentClass?.name}`" width="600px">
-      <div class="add-row">
+      <div v-if="isAdmin" class="add-row">
         <el-input-number v-model="addStudentId" :min="1" placeholder="学生 ID" />
         <el-button type="primary" @click="addMember">添加学生</el-button>
       </div>
@@ -192,7 +203,9 @@ onMounted(fetchList)
         <el-table-column prop="name" label="姓名" min-width="140" />
         <el-table-column label="操作" width="100">
           <template #default="{ row }">
-            <el-button size="small" type="danger" link @click="removeMember(row)">移除</el-button>
+            <el-button v-if="isAdmin" size="small" type="danger" link @click="removeMember(row)"
+              >移除</el-button
+            >
           </template>
         </el-table-column>
       </el-table>

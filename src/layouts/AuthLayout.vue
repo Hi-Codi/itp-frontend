@@ -1,9 +1,11 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import BrandLogo from '@/components/BrandLogo.vue'
+</script>
 
 <template>
   <div class="auth-layout">
     <div class="auth-card">
-      <h1 class="brand">HiCodi ITP</h1>
+      <div class="brand"><BrandLogo size="30px" light /></div>
       <p class="slogan">信息学竞赛教学与练习平台</p>
       <router-view />
     </div>
@@ -26,10 +28,10 @@
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 .brand {
-  text-align: center;
-  color: #409eff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin: 0 0 4px;
-  font-size: 28px;
 }
 .slogan {
   text-align: center;

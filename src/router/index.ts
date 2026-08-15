@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
+import { getSiteName } from '@/utils/site'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -132,13 +133,13 @@ const routes: RouteRecordRaw[] = [
         path: 'courses',
         name: 'teacher-courses',
         component: () => import('@/views/teacher/CourseManage.vue'),
-        meta: { title: '课程管理' },
+        meta: { title: '我的课程', roles: ['teacher'] },
       },
       {
         path: 'classes',
         name: 'teacher-classes',
         component: () => import('@/views/teacher/ClassManage.vue'),
-        meta: { title: '班级管理' },
+        meta: { title: '我的班级', roles: ['teacher'] },
       },
       {
         path: 'stats',
@@ -248,7 +249,7 @@ router.beforeEach((to) => {
   if (to.meta.roles && auth.isLoggedIn && !to.meta.roles.includes(auth.role)) {
     return homeByRole[auth.role] || '/login'
   }
-  document.title = to.meta.title ? `${to.meta.title} - HiCodi ITP` : 'HiCodi ITP'
+  document.title = to.meta.title ? `${to.meta.title} - ${getSiteName()}` : getSiteName()
   return true
 })
 
