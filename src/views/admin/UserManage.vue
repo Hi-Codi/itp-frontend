@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { downloadCsv } from '@/utils/csv'
 
 interface User {
   id: number
@@ -100,6 +101,60 @@ function onSearch() {
   fetchList()
 }
 
+const importDialog = ref(false)
+const importText = ref('')
+const importing = ref(false)
+
+function openImport() {
+  importText.value = ''
+  importDialog.value = true
+}
+
+async function importUsers() {
+  const lines = importText.value
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  const users = lines.map((line) => {
+    const parts = line.split(',').map((p) => p.trim())
+    return {
+      username: parts[0],
+      password: parts[1],
+      role: (parts[2] || 'student') as 'student' | 'teacher' | 'admin',
+      name: parts[3] || undefined,
+    }
+  })
+  if (!users.length) {
+    ElMessage.warning('请输入用户数据')
+    return
+  }
+  if (users.some((u) => !u.username || !u.password)) {
+    ElMessage.warning('每行格式：用户名,密码,角色,姓名')
+    return
+  }
+  importing.value = true
+  try {
+    const data = await http.post<{ created: number; skipped: number }>('/users/import', { users })
+    ElMessage.success(`导入成功 ${data.created} 个，跳过 ${data.skipped} 个`)
+    importDialog.value = false
+    fetchList()
+  } finally {
+    importing.value = false
+  }
+}
+
+async function exportUsers() {
+  const data =
+    await http.get<{ id: number; username: string; name: string; role: string; email: string }[]>(
+      '/stats/export/users',
+    )
+  const rows = [
+    ['ID', '用户名', '姓名', '角色', '邮箱'],
+    ...data.map((u) => [u.id, u.username, u.name, u.role, u.email]),
+  ]
+  downloadCsv('用户导出.csv', rows)
+}
+
 onMounted(fetchList)
 </script>
 
@@ -134,6 +189,12 @@ onMounted(fetchList)
         </el-form-item>
         <el-form-item>
           <el-button type="success" @click="openCreate">新建用户</el-button>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" plain @click="openImport">批量导入</el-button>
+        </el-form-item>
+        <el-form-item>
+          <el-button @click="exportUsers">导出用户</el-button>
         </el-form-item>
       </el-form>
     </div>
@@ -197,6 +258,25 @@ onMounted(fetchList)
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="importDialog" title="批量导入用户" width="560px">
+      <el-alert
+        type="info"
+        :closable="false"
+        title="每行格式：用户名,密码,角色,姓名（角色：student / teacher / admin）"
+        style="margin-bottom: 12px"
+      />
+      <el-input
+        v-model="importText"
+        type="textarea"
+        :rows="8"
+        placeholder="student1,123456,student,张三&#10;teacher1,123456,teacher,李老师"
+      />
+      <template #footer>
+        <el-button @click="importDialog = false">取消</el-button>
+        <el-button type="primary" :loading="importing" @click="importUsers">导入</el-button>
       </template>
     </el-dialog>
   </el-card>

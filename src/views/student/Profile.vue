@@ -12,6 +12,7 @@ interface Stats {
   acceptRate: number
   trend: { date: string; count: number }[]
   difficulty: { easy: number; medium: number; hard: number }
+  language?: { language: string; count: number }[]
 }
 
 const stats = ref<Stats | null>(null)
@@ -19,6 +20,7 @@ const loading = ref(false)
 
 const trendChartRef = ref<HTMLDivElement>()
 const diffChartRef = ref<HTMLDivElement>()
+const langChartRef = ref<HTMLDivElement>()
 let charts: echarts.ECharts[] = []
 
 function disposeCharts() {
@@ -64,6 +66,24 @@ function renderCharts(data: Stats) {
             { value: data.difficulty.medium, itemStyle: { color: '#e6a23c' } },
             { value: data.difficulty.hard, itemStyle: { color: '#f56c6c' } },
           ],
+        },
+      ],
+    })
+    charts.push(c)
+  }
+  if (langChartRef.value && data.language?.length) {
+    const c = echarts.init(langChartRef.value)
+    c.setOption({
+      title: { text: '提交语言分布', textStyle: { fontSize: 14 } },
+      tooltip: {},
+      series: [
+        {
+          type: 'pie',
+          radius: ['40%', '68%'],
+          data: data.language.map((l) => ({
+            name: l.language === 'cpp' ? 'C++' : 'Python',
+            value: l.count,
+          })),
         },
       ],
     })
@@ -135,6 +155,11 @@ onBeforeUnmount(disposeCharts)
       <el-col :span="12">
         <el-card shadow="never">
           <div ref="diffChartRef" class="chart" />
+        </el-card>
+      </el-col>
+      <el-col :span="12" style="margin-top: 16px">
+        <el-card shadow="never">
+          <div ref="langChartRef" class="chart" />
         </el-card>
       </el-col>
     </el-row>

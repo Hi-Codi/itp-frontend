@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
+import { downloadCsv } from '@/utils/csv'
 
 interface ProblemOption {
   id: number
@@ -170,17 +171,47 @@ async function remove(row: Contest) {
   fetchList()
 }
 
+async function exportScore(row: Contest) {
+  const comp = await http.get<{
+    submitted: { id: number; username: string; name: string; score: number }[]
+    notSubmitted: { id: number; username: string; name: string }[]
+    avgScore: number
+    totalScore: number
+  }>(`/contests/${row.id}/completion`)
+  const rows: (string | number)[][] = [
+    ['用户名', '姓名', '状态', '得分', '满分'],
+    ...comp.submitted.map((s) => [s.username, s.name, '已交', s.score, comp.totalScore]),
+    ...comp.notSubmitted.map((s) => [s.username, s.name, '未交', '', '']),
+  ]
+  downloadCsv(`比赛-${row.title}-成绩.csv`, rows)
+}
+
 async function viewRanking(row: Contest) {
-  const data = await http.get<{ userId: number; totalScore: number }[]>(
-    `/contests/${row.id}/ranking`,
-  )
-  ElMessageBox.alert(
-    data.length
-      ? data.map((r, i) => `${i + 1}. 用户 #${r.userId} — 总分 ${r.totalScore}`).join('<br/>')
-      : '暂无排名数据',
-    `「${row.title}」排名`,
-    { dangerouslyUseHTMLString: true },
-  )
+  const [comp, data] = await Promise.all([
+    http.get<{
+      totalStudents: number
+      submitted: { id: number; username: string; name: string; score: number }[]
+      notSubmitted: { id: number; username: string; name: string }[]
+      avgScore: number
+      totalScore: number
+    }>(`/contests/${row.id}/completion`),
+    http.get<{ userId: number; totalScore: number }[]>(`/contests/${row.id}/ranking`),
+  ])
+  const lines = [
+    `<b>参与 ${comp.totalStudents} 人 ｜ 已交 ${comp.submitted.length} ｜ 未交 ${comp.notSubmitted.length} ｜ 平均 ${comp.avgScore} / ${comp.totalScore}</b>`,
+    ...(data.length
+      ? [
+          '--- 排名 ---',
+          ...data.map((r, i) => `${i + 1}. 用户 #${r.userId} — 总分 ${r.totalScore}`),
+        ]
+      : ['暂无排名数据']),
+    ...(comp.notSubmitted.length
+      ? ['--- 未交 ---', ...comp.notSubmitted.map((s) => `${s.name || s.username}`)]
+      : []),
+  ]
+  ElMessageBox.alert(lines.join('<br/>'), `「${row.title}」比赛情况`, {
+    dangerouslyUseHTMLString: true,
+  })
 }
 
 onMounted(() => {
@@ -215,6 +246,7 @@ onMounted(() => {
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
           <el-button size="small" type="success" plain @click="viewRanking(row)">排名</el-button>
+          <el-button size="small" type="warning" plain @click="exportScore(row)">导出</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>

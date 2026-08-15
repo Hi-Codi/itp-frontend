@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
+import { downloadCsv } from '@/utils/csv'
 
 interface ProblemOption {
   id: number
@@ -164,23 +165,53 @@ async function remove(row: Assignment) {
   fetchList()
 }
 
+async function exportScore(row: Assignment) {
+  const comp = await http.get<{
+    totalStudents: number
+    submitted: { id: number; username: string; name: string; score: number }[]
+    notSubmitted: { id: number; username: string; name: string }[]
+    avgScore: number
+    totalScore: number
+  }>(`/assignments/${row.id}/completion`)
+  const rows: (string | number)[][] = [
+    ['用户名', '姓名', '状态', '得分', '满分'],
+    ...comp.submitted.map((s) => [s.username, s.name, '已交', s.score, comp.totalScore]),
+    ...comp.notSubmitted.map((s) => [s.username, s.name, '未交', '', '']),
+  ]
+  downloadCsv(`作业-${row.title}-成绩.csv`, rows)
+}
+
 async function viewScoreboard(row: Assignment) {
-  const data = await http.get<{
-    problemCount: number
-    scoreboard: { userId: number; totalScore: number; scores: Record<string, number> }[]
-  }>(`/assignments/${row.id}/scoreboard`)
-  ElMessageBox.alert(
-    data.scoreboard.length
-      ? data.scoreboard
-          .map(
-            (s, i) =>
-              `${i + 1}. 用户 #${s.userId} — 总分 ${s.totalScore} / ${data.problemCount * 100}`,
-          )
-          .join('<br/>')
-      : '暂无学生提交',
-    `「${row.title}」成绩`,
-    { dangerouslyUseHTMLString: true },
-  )
+  const [comp, data] = await Promise.all([
+    http.get<{
+      totalStudents: number
+      submitted: { id: number; username: string; name: string; score: number }[]
+      notSubmitted: { id: number; username: string; name: string }[]
+      avgScore: number
+      totalScore: number
+    }>(`/assignments/${row.id}/completion`),
+    http.get<{
+      problemCount: number
+      scoreboard: { userId: number; totalScore: number; scores: Record<string, number> }[]
+    }>(`/assignments/${row.id}/scoreboard`),
+  ])
+  const lines = [
+    `<b>参与 ${comp.totalStudents} 人 ｜ 已交 ${comp.submitted.length} ｜ 未交 ${comp.notSubmitted.length} ｜ 平均 ${comp.avgScore} / ${comp.totalScore}</b>`,
+    ...(comp.submitted.length
+      ? [
+          '--- 已交 ---',
+          ...comp.submitted.map(
+            (s, i) => `${i + 1}. ${s.name || s.username} — ${s.score} / ${comp.totalScore}`,
+          ),
+        ]
+      : ['暂无提交']),
+    ...(comp.notSubmitted.length
+      ? ['--- 未交 ---', ...comp.notSubmitted.map((s) => `${s.name || s.username}`)]
+      : []),
+  ]
+  ElMessageBox.alert(lines.join('<br/>'), `「${row.title}」成绩`, {
+    dangerouslyUseHTMLString: true,
+  })
 }
 
 onMounted(() => {
@@ -209,6 +240,7 @@ onMounted(() => {
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
           <el-button size="small" type="success" plain @click="viewScoreboard(row)">成绩</el-button>
+          <el-button size="small" type="warning" plain @click="exportScore(row)">导出</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>

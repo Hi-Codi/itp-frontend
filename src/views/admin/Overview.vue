@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
 
@@ -13,6 +14,27 @@ interface Overview {
 
 const data = ref<Overview | null>(null)
 const loading = ref(false)
+const judge = ref<{ pending: number; judging: number } | null>(null)
+const exporting = ref(false)
+
+async function exportProblems() {
+  exporting.value = true
+  try {
+    const list = await http.get<unknown[]>('/stats/export/problems')
+    const json = JSON.stringify(list, null, 2)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `题库导出-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } finally {
+    exporting.value = false
+  }
+}
 
 const roleLabel: Record<string, string> = {
   student: '学生',
@@ -25,6 +47,10 @@ onMounted(async () => {
   try {
     const d = await http.get<Overview>('/stats/overview')
     data.value = d
+    const j = await http.get<{ pending: number; judging: number }>('/stats/judge')
+    judge.value = j
+  } catch {
+    ElMessage.error('加载概览数据失败')
   } finally {
     loading.value = false
   }
@@ -59,6 +85,31 @@ onMounted(async () => {
         </div>
       </el-col>
     </el-row>
+
+    <el-card shadow="never" style="margin-top: 16px">
+      <template #header>
+        <div class="card-head">
+          <span>判题队列</span>
+          <el-button size="small" :loading="exporting" @click="exportProblems">
+            导出题库 JSON
+          </el-button>
+        </div>
+      </template>
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <div class="card">
+            <div class="num warning">{{ judge?.pending ?? 0 }}</div>
+            <div class="label">待评测</div>
+          </div>
+        </el-col>
+        <el-col :span="12">
+          <div class="card">
+            <div class="num primary">{{ judge?.judging ?? 0 }}</div>
+            <div class="label">评测中</div>
+          </div>
+        </el-col>
+      </el-row>
+    </el-card>
 
     <el-card shadow="never" style="margin-top: 16px">
       <template #header>角色分布</template>
@@ -97,5 +148,10 @@ onMounted(async () => {
 .label {
   color: #909399;
   margin-top: 8px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

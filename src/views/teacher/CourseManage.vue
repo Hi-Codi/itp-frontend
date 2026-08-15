@@ -17,6 +17,7 @@ interface Lesson {
   attachmentUrl: string
   pptUrl: string
   sortOrder: number
+  completedCount?: number
   problems?: { id: number; title: string; difficulty: string }[]
 }
 
@@ -336,7 +337,12 @@ onMounted(fetchList)
       top="6vh"
     >
       <div v-if="lessonView" class="lesson-view">
-        <h3>{{ lessonView.title }}</h3>
+        <div class="lesson-head">
+          <h3>{{ lessonView.title }}</h3>
+          <span v-if="lessonView.completedCount" class="complete-count">
+            {{ lessonView.completedCount }} 人已学完
+          </span>
+        </div>
         <div v-if="lessonView.summary" class="lesson-summary">
           <MarkdownRenderer :content="lessonView.summary" />
         </div>
@@ -386,6 +392,16 @@ onMounted(fetchList)
 }
 .lesson-toolbar {
   margin-bottom: 12px;
+}
+.lesson-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.complete-count {
+  color: #909399;
+  font-size: 13px;
 }
 .lesson-summary {
   margin: 8px 0;

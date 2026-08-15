@@ -36,6 +36,16 @@ const selectedId = ref<number | null>(null)
 const stats = ref<StudentStats | null>(null)
 const submissions = ref<Submission[]>([])
 
+interface ProblemStats {
+  totalStudents: number | null
+  submittedCount: number
+  acCount: number
+  statusCount: Record<string, number>
+}
+const problemOptions = ref<{ id: number; title: string }[]>([])
+const selectedProblemId = ref<number | null>(null)
+const problemStats = ref<ProblemStats | null>(null)
+
 const statusMap: Record<
   string,
   { label: string; type: 'info' | 'warning' | 'success' | 'danger' }
@@ -51,6 +61,17 @@ const statusMap: Record<
   partial: { label: '部分正确', type: 'warning' },
 }
 
+async function loadProblemOptions() {
+  const data = await http.get<{ id: number; title: string }[]>('/problems/my')
+  problemOptions.value = Array.isArray(data) ? data : []
+}
+
+async function queryProblem(id: number) {
+  selectedProblemId.value = id
+  const data = await http.get<ProblemStats>(`/stats/problem/${id}`)
+  problemStats.value = data
+}
+
 onMounted(async () => {
   try {
     const data = await http.get<StudentOption[]>('/stats/students')
@@ -58,6 +79,7 @@ onMounted(async () => {
   } catch {
     students.value = []
   }
+  loadProblemOptions()
 })
 
 async function onSelect(id: number) {
@@ -148,6 +170,58 @@ async function onSelect(id: number) {
       </el-table>
     </template>
     <el-empty v-else-if="!loading" description="请选择学生查看其做题统计与提交记录" />
+
+    <el-divider content-position="left">单题学情</el-divider>
+    <div class="search">
+      <el-select
+        v-model="selectedProblemId"
+        filterable
+        placeholder="选择题目（仅限我的题目）"
+        style="width: 320px"
+      >
+        <el-option
+          v-for="p in problemOptions"
+          :key="p.id"
+          :label="`${p.id}. ${p.title}`"
+          :value="p.id"
+        />
+      </el-select>
+      <el-button
+        type="primary"
+        :disabled="!selectedProblemId"
+        @click="queryProblem(selectedProblemId!)"
+      >
+        查看学情
+      </el-button>
+    </div>
+    <el-row v-if="problemStats" :gutter="16" class="cards">
+      <el-col :span="6">
+        <div class="stat">
+          <div class="num">{{ problemStats.totalStudents ?? '—' }}</div>
+          <div class="label">本班学生</div>
+        </div>
+      </el-col>
+      <el-col :span="6">
+        <div class="stat">
+          <div class="num">{{ problemStats.submittedCount }}</div>
+          <div class="label">已提交</div>
+        </div>
+      </el-col>
+      <el-col :span="6">
+        <div class="stat">
+          <div class="num success">{{ problemStats.acCount }}</div>
+          <div class="label">已通过</div>
+        </div>
+      </el-col>
+      <el-col :span="6">
+        <div class="stat">
+          <div class="num primary">
+            {{ Object.values(problemStats.statusCount).reduce((a, b) => a + b, 0) }}
+          </div>
+          <div class="label">提交记录</div>
+        </div>
+      </el-col>
+    </el-row>
   </el-card>
 </template>
 

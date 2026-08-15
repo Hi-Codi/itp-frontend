@@ -20,6 +20,8 @@ interface Lesson {
   attachmentUrl: string
   pptUrl: string
   sortOrder: number
+  completed?: boolean
+  completedCount?: number
   problems?: LessonProblem[]
 }
 
@@ -42,6 +44,18 @@ const currentLesson = computed(() => course.value?.lessons[activeLesson.value])
 
 function goProblem(problemId: number) {
   router.push(`/student/problems/${problemId}`)
+}
+
+async function toggleComplete() {
+  if (!currentLesson.value) return
+  const data = await http.post<{ completed: boolean }>(
+    `/courses/lessons/${currentLesson.value.id}/complete`,
+  )
+  if (currentLesson.value) {
+    currentLesson.value.completed = data.completed
+    currentLesson.value.completedCount =
+      (currentLesson.value.completedCount ?? 0) + (data.completed ? 1 : -1)
+  }
 }
 
 onMounted(async () => {
@@ -77,7 +91,22 @@ onMounted(async () => {
         </el-col>
         <el-col :span="17">
           <div v-if="currentLesson" class="lesson-content">
-            <h3>{{ currentLesson.title }}</h3>
+            <div class="lesson-head">
+              <h3>{{ currentLesson.title }}</h3>
+              <div class="lesson-actions">
+                <span v-if="currentLesson.completedCount" class="complete-count">
+                  {{ currentLesson.completedCount }} 人已学完
+                </span>
+                <el-button
+                  size="small"
+                  :type="currentLesson.completed ? 'success' : 'default'"
+                  plain
+                  @click="toggleComplete"
+                >
+                  {{ currentLesson.completed ? '✓ 已学完' : '标记已学完' }}
+                </el-button>
+              </div>
+            </div>
             <div v-if="currentLesson.summary" class="summary">
               <MarkdownRenderer :content="currentLesson.summary" />
             </div>
@@ -120,6 +149,21 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.lesson-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lesson-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.complete-count {
+  color: #909399;
+  font-size: 13px;
+}
 .head {
   display: flex;
   justify-content: space-between;

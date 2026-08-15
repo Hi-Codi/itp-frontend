@@ -20,8 +20,21 @@ export async function loadSiteSettings(): Promise<SiteSettings> {
     const name = data.site_name || DEFAULT_SITE_NAME
     const logo = data.site_logo || ''
     localStorage.setItem(KEY, name)
+    setFavicon(logo)
     return { name, logo }
   } catch {
     return { name: DEFAULT_SITE_NAME, logo: '' }
   }
+}
+
+/** 根据站点 Logo 动态设置浏览器标签页 favicon */
+export function setFavicon(logo: string) {
+  const href = logo || '/favicon.ico'
+  let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'icon'
+    document.head.appendChild(link)
+  }
+  link.href = href
 }

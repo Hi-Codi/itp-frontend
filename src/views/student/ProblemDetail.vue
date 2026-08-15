@@ -30,6 +30,7 @@ interface Problem {
   testCases: TestCase[]
   isFavorite?: boolean
   isWrong?: boolean
+  acCount?: number
 }
 
 const route = useRoute()
@@ -142,9 +143,10 @@ async function handleSubmit() {
               >
                 {{ problem.isWrong ? '已标错题' : '标为错题' }}
               </el-button>
-              <span class="limit"
-                >时间限制 {{ problem.timeLimit }}ms · 内存限制 {{ problem.memoryLimit }}MB</span
-              >
+              <span v-if="problem.acCount !== undefined" class="limit">
+                {{ problem.acCount }} 人通过 · 时间限制 {{ problem.timeLimit }}ms · 内存限制
+                {{ problem.memoryLimit }}MB
+              </span>
             </div>
           </div>
 

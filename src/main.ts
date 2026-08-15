@@ -7,6 +7,7 @@ import 'element-plus/dist/index.css'
 
 import App from './App.vue'
 import router from './router'
+import { loadSiteSettings } from './utils/site'
 
 const app = createApp(App)
 
@@ -15,3 +16,6 @@ app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
+
+// 加载站点品牌配置：同步更新浏览器标签页标题与 favicon
+loadSiteSettings()

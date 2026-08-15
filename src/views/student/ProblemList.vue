@@ -12,6 +12,7 @@ interface Problem {
   timeLimit: number
   memoryLimit: number
   myStatus?: string
+  acCount?: number
 }
 
 const router = useRouter()
@@ -96,6 +97,9 @@ onMounted(fetchList)
           >
           <el-tag v-else type="info" size="small">未做</el-tag>
         </template>
+      </el-table-column>
+      <el-table-column label="通过数" width="90">
+        <template #default="{ row }">{{ row.acCount ?? 0 }}</template>
       </el-table-column>
       <el-table-column label="难度" width="100">
         <template #default="{ row }">
