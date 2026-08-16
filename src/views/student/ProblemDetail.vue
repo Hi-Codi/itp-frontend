@@ -106,6 +106,45 @@ async function handleSubmit() {
     submitting.value = false
   }
 }
+
+// ---- AI 学习助手 ----
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiContent = ref('')
+const aiQuestion = ref('')
+const aiAsking = ref(false)
+
+async function openAi() {
+  aiVisible.value = true
+  if (!aiContent.value) await aiExplain()
+}
+
+async function aiExplain() {
+  aiLoading.value = true
+  try {
+    const data = await http.post<{ content: string }>('/ai/explain', { problemId })
+    aiContent.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+async function aiAsk() {
+  const q = aiQuestion.value.trim()
+  if (!q) return
+  aiAsking.value = true
+  try {
+    const data = await http.post<{ content: string }>('/ai/chat', { problemId, question: q })
+    aiContent.value += `\n\n---\n\n**你的提问：** ${q}\n\n${data.content}`
+    aiQuestion.value = ''
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiAsking.value = false
+  }
+}
 </script>
 
 <template>
@@ -138,6 +177,7 @@ async function handleSubmit() {
               >
                 {{ problem.isWrong ? '已标错题' : '标为错题' }}
               </el-button>
+              <el-button size="small" type="primary" plain @click="openAi">AI 讲解</el-button>
               <span v-if="problem.acCount !== undefined" class="limit">
                 {{ problem.acCount }} 人通过 · 时间限制 {{ problem.timeLimit }}ms · 内存限制
                 {{ problem.memoryLimit }}MB
@@ -189,6 +229,22 @@ async function handleSubmit() {
         </div>
       </div>
     </template>
+
+    <el-dialog v-model="aiVisible" title="AI 学习助手" width="780px" top="6vh">
+      <div v-loading="aiLoading" class="ai-body">
+        <MarkdownRenderer v-if="aiContent" :content="aiContent" />
+        <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+      <div class="ai-ask">
+        <el-input
+          v-model="aiQuestion"
+          placeholder="输入你想了解的问题，回车提问"
+          @keyup.enter="aiAsk"
+        />
+        <el-button type="primary" :loading="aiAsking" @click="aiAsk">提问</el-button>
+        <el-button :loading="aiLoading" @click="aiExplain">重新讲解</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -245,5 +301,15 @@ async function handleSubmit() {
   color: #909399;
   font-size: 13px;
   margin-top: 12px;
+}
+.ai-body {
+  min-height: 240px;
+  max-height: 56vh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+.ai-ask {
+  display: flex;
+  gap: 8px;
 }
 </style>

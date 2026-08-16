@@ -90,7 +90,79 @@ async function save() {
   }
 }
 
-onMounted(fetchConfigs)
+// ---- AI 智能服务配置 ----
+interface AiConfigResp {
+  baseUrl: string
+  model: string
+  enabled: boolean
+  apiKeySet: boolean
+}
+const aiLoading = ref(false)
+const aiSaving = ref(false)
+const aiTesting = ref(false)
+const aiTestResult = ref<{ ok: boolean; message: string } | null>(null)
+const aiForm = reactive({ baseUrl: '', apiKey: '', model: '', enabled: false })
+
+async function fetchAiConfig() {
+  aiLoading.value = true
+  try {
+    const data = await http.get<AiConfigResp>('/ai/config')
+    aiForm.baseUrl = data.baseUrl
+    aiForm.model = data.model
+    aiForm.enabled = data.enabled
+    if (!data.apiKeySet) aiForm.apiKey = ''
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+async function saveAiConfig() {
+  aiSaving.value = true
+  try {
+    await http.put('/ai/config', {
+      baseUrl: aiForm.baseUrl,
+      apiKey: aiForm.apiKey,
+      model: aiForm.model,
+      enabled: aiForm.enabled,
+    })
+    if (aiForm.enabled) {
+      ElMessage.success('AI 配置已保存并启用')
+    } else {
+      ElMessage.warning('已保存，但「启用 AI 功能」未开启，各端 AI 入口仍会提示未启用')
+    }
+    aiTestResult.value = null
+    aiForm.apiKey = ''
+    fetchAiConfig()
+  } finally {
+    aiSaving.value = false
+  }
+}
+
+async function testAiConfig() {
+  aiTesting.value = true
+  aiTestResult.value = null
+  try {
+    const data = await http.post<{ ok: boolean; reply: string; enabled?: boolean }>('/ai/test', {
+      baseUrl: aiForm.baseUrl,
+      apiKey: aiForm.apiKey || undefined,
+      model: aiForm.model,
+    })
+    const msg =
+      data.enabled === false
+        ? `连接成功：${data.reply}（注意：AI 功能尚未启用，请打开下方开关并保存后生效）`
+        : `连接成功：${data.reply}`
+    aiTestResult.value = { ok: true, message: msg }
+  } catch (e: any) {
+    aiTestResult.value = { ok: false, message: e?.message || '连接失败' }
+  } finally {
+    aiTesting.value = false
+  }
+}
+
+onMounted(() => {
+  fetchConfigs()
+  fetchAiConfig()
+})
 </script>
 
 <template>
@@ -135,6 +207,43 @@ onMounted(fetchConfigs)
         <el-button type="primary" :loading="publishing" @click="publishAnnounce">
           发布公告（发送给全部用户）
         </el-button>
+      </el-form-item>
+    </el-form>
+  </el-card>
+
+  <el-card shadow="never" style="margin-top: 16px" v-loading="aiLoading">
+    <template #header>AI 智能服务（OpenAI 兼容接口）</template>
+    <el-form label-width="130px" style="max-width: 660px">
+      <el-form-item label="接口地址 baseURL">
+        <el-input v-model="aiForm.baseUrl" placeholder="https://api.deepseek.com/v1" />
+        <div class="hint">OpenAI 兼容接口地址，兼容 DeepSeek / 通义千问 / 本地 Ollama 等</div>
+      </el-form-item>
+      <el-form-item label="API Key">
+        <el-input
+          v-model="aiForm.apiKey"
+          type="password"
+          show-password
+          placeholder="粘贴 API Key（留空表示不修改）"
+        />
+        <div class="hint">仅保存在服务端，不会明文回显</div>
+      </el-form-item>
+      <el-form-item label="模型名">
+        <el-input v-model="aiForm.model" placeholder="deepseek-chat" />
+      </el-form-item>
+      <el-form-item label="启用 AI 功能">
+        <el-switch v-model="aiForm.enabled" />
+        <div class="hint">关闭后各端 AI 入口将提示未启用</div>
+      </el-form-item>
+      <el-form-item>
+        <el-button :loading="aiTesting" @click="testAiConfig">测试连接</el-button>
+        <el-button type="primary" :loading="aiSaving" @click="saveAiConfig">保存 AI 配置</el-button>
+      </el-form-item>
+      <el-form-item v-if="aiTestResult">
+        <el-alert
+          :type="aiTestResult.ok ? 'success' : 'error'"
+          :title="aiTestResult.ok ? `连接成功：${aiTestResult.message}` : aiTestResult.message"
+          :closable="false"
+        />
       </el-form-item>
     </el-form>
   </el-card>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
 import CodeEditor from '@/components/CodeEditor.vue'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 interface JudgeItem {
   caseId: number
@@ -97,6 +99,33 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (timer) window.clearTimeout(timer)
 })
+
+// ---- AI 错因分析 / 代码点评 ----
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiContent = ref('')
+const aiMode = ref<'reason' | 'review'>('reason')
+
+async function openAi(mode: 'reason' | 'review') {
+  aiMode.value = mode
+  aiContent.value = ''
+  aiVisible.value = true
+  aiLoading.value = true
+  try {
+    const data =
+      mode === 'reason'
+        ? await http.post<{ content: string }>('/ai/explain', {
+            problemId: sub.value?.problemId,
+            submissionId: id,
+          })
+        : await http.post<{ content: string }>('/ai/code-review', { submissionId: id })
+    aiContent.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -110,6 +139,12 @@ onBeforeUnmount(() => {
           </el-tag>
           <span class="score">得分 {{ sub.score }}</span>
           <span class="meta">耗时 {{ sub.timeUsed }}ms · 内存 {{ sub.memoryUsed }}KB</span>
+          <el-button size="small" type="primary" plain @click="openAi('reason')"
+            >AI 错因分析</el-button
+          >
+          <el-button size="small" type="success" plain @click="openAi('review')"
+            >AI 代码点评</el-button
+          >
         </div>
       </template>
 
@@ -161,6 +196,18 @@ onBeforeUnmount(() => {
         <CodeEditor :model-value="sub.code" :language="sub.language" readonly />
       </div>
     </el-card>
+
+    <el-dialog
+      v-model="aiVisible"
+      :title="aiMode === 'reason' ? 'AI 错因分析' : 'AI 代码点评'"
+      width="780px"
+      top="6vh"
+    >
+      <div v-loading="aiLoading" class="ai-body">
+        <MarkdownRenderer v-if="aiContent" :content="aiContent" />
+        <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -215,5 +262,10 @@ onBeforeUnmount(() => {
 }
 .code-box {
   height: 420px;
+}
+.ai-body {
+  min-height: 240px;
+  max-height: 56vh;
+  overflow-y: auto;
 }
 </style>

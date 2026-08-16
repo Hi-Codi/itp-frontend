@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
 import { downloadCsv } from '@/utils/csv'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 interface StudentOption {
   id: number
@@ -83,6 +84,7 @@ onMounted(async () => {
   }
   loadProblemOptions()
   loadClassCompare()
+  loadClassOptions()
 })
 
 async function onSelect(id: number) {
@@ -149,6 +151,54 @@ async function loadClassCompare() {
     classCompare.value = []
   }
 }
+
+// ---- AI 智能分析 ----
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiContent = ref('')
+const aiTitle = ref('')
+const classOptions = ref<{ id: number; name: string }[]>([])
+const selectedClassId = ref<number | null>(null)
+const classDialog = ref(false)
+
+async function loadClassOptions() {
+  try {
+    classOptions.value = await http.get<{ id: number; name: string }[]>('/classes')
+  } catch {
+    classOptions.value = []
+  }
+}
+
+async function openAi(title: string, url: string, payload: Record<string, unknown>) {
+  aiTitle.value = title
+  aiContent.value = ''
+  aiVisible.value = true
+  aiLoading.value = true
+  try {
+    const data = await http.post<{ content: string }>(url, payload)
+    aiContent.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+function aiClassReport() {
+  if (!selectedClassId.value) return ElMessage.warning('请选择班级')
+  openAi('AI 班级学情报告', '/ai/class-report', { classId: selectedClassId.value })
+  classDialog.value = false
+}
+
+function aiStudentAlert() {
+  if (!selectedId.value) return ElMessage.warning('请先选择学生')
+  openAi('AI 学生预警', '/ai/student-alert', { studentId: selectedId.value })
+}
+
+function aiProblemAnalysis() {
+  if (!selectedProblemId.value) return ElMessage.warning('请先选择题目')
+  openAi('AI 单题学情分析', '/ai/problem-analysis', { problemId: selectedProblemId.value })
+}
 </script>
 
 <template>
@@ -171,6 +221,8 @@ async function loadClassCompare() {
         查看统计
       </el-button>
       <el-button :disabled="!selectedId" @click="exportArchive">导出档案 CSV</el-button>
+      <el-button :disabled="!selectedId" @click="aiStudentAlert">AI 预警</el-button>
+      <el-button type="primary" plain @click="classDialog = true">AI 班级报告</el-button>
     </div>
 
     <template v-if="stats">
@@ -247,6 +299,7 @@ async function loadClassCompare() {
       >
         查看学情
       </el-button>
+      <el-button :disabled="!selectedProblemId" @click="aiProblemAnalysis">AI 分析</el-button>
     </div>
     <el-row v-if="problemStats" :gutter="16" class="cards">
       <el-col :span="6">
@@ -304,6 +357,23 @@ async function loadClassCompare() {
       description="暂无班级数据（教师仅统计所带班级）"
       :image-size="60"
     />
+
+    <el-dialog v-model="classDialog" title="选择班级" width="420px">
+      <el-select v-model="selectedClassId" placeholder="选择班级" style="width: 100%">
+        <el-option v-for="c in classOptions" :key="c.id" :label="c.name" :value="c.id" />
+      </el-select>
+      <template #footer>
+        <el-button @click="classDialog = false">取消</el-button>
+        <el-button type="primary" @click="aiClassReport">生成报告</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="aiVisible" :title="aiTitle" width="780px" top="6vh">
+      <div v-loading="aiLoading" class="ai-body">
+        <MarkdownRenderer v-if="aiContent" :content="aiContent" />
+        <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -337,5 +407,10 @@ async function loadClassCompare() {
 .label {
   color: #909399;
   margin-top: 4px;
+}
+.ai-body {
+  min-height: 240px;
+  max-height: 56vh;
+  overflow-y: auto;
 }
 </style>

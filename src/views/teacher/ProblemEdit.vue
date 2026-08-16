@@ -150,6 +150,29 @@ async function removeTestCase(index: number) {
   testCases.value.splice(index, 1)
   ElMessage.success('已删除该测试数据')
 }
+
+// ---- AI 推荐标签 ----
+const aiTagLoading = ref(false)
+
+async function aiSuggestTags() {
+  if (!id) {
+    ElMessage.warning('请先保存题目后再使用 AI 推荐标签')
+    return
+  }
+  aiTagLoading.value = true
+  try {
+    const data = await http.post<{ content: string }>('/ai/tag-suggest', { problemId: id })
+    const parsed = JSON.parse(data.content) as { tags?: string[] }
+    const valid = parsed.tags ?? []
+    if (!valid.length) return ElMessage.info('AI 未推荐出合适的标签')
+    form.tags = [...new Set([...form.tags, ...valid])]
+    ElMessage.success(`已添加 ${valid.length} 个推荐标签`)
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiTagLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -183,17 +206,20 @@ async function removeTestCase(index: number) {
       </el-row>
 
       <el-form-item label="标签">
-        <el-select
-          v-model="form.tags"
-          multiple
-          filterable
-          allow-create
-          default-first-option
-          placeholder="从预定义标签中选择，或直接输入新标签后回车"
-          style="width: 100%"
-        >
-          <el-option v-for="t in tagOptions" :key="t" :label="t" :value="t" />
-        </el-select>
+        <div style="display: flex; gap: 8px; width: 100%">
+          <el-select
+            v-model="form.tags"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="从预定义标签中选择，或直接输入新标签后回车"
+            style="flex: 1"
+          >
+            <el-option v-for="t in tagOptions" :key="t" :label="t" :value="t" />
+          </el-select>
+          <el-button :loading="aiTagLoading" @click="aiSuggestTags">AI 推荐标签</el-button>
+        </div>
       </el-form-item>
 
       <el-form-item>

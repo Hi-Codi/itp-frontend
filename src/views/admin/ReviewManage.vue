@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 interface ReviewProblem {
   id: number
@@ -44,6 +45,27 @@ async function reject(row: ReviewProblem) {
   fetchList()
 }
 
+// ---- AI 审核辅助 ----
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiContent = ref('')
+const aiTitle = ref('')
+
+async function aiAssess(row: ReviewProblem) {
+  aiTitle.value = `AI 评估：${row.title}`
+  aiContent.value = ''
+  aiVisible.value = true
+  aiLoading.value = true
+  try {
+    const data = await http.post<{ content: string }>('/ai/audit-assist', { problemId: row.id })
+    aiContent.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiLoading.value = false
+  }
+}
+
 onMounted(fetchList)
 </script>
 
@@ -65,19 +87,32 @@ onMounted(fetchList)
       </el-table-column>
       <el-table-column prop="createdBy" label="提交者 ID" width="110" />
       <el-table-column prop="createdAt" label="提交时间" width="180" />
-      <el-table-column label="操作" width="160" fixed="right">
+      <el-table-column label="操作" width="230" fixed="right">
         <template #default="{ row }">
+          <el-button size="small" type="warning" plain @click="aiAssess(row)">AI 评估</el-button>
           <el-button size="small" type="success" @click="approve(row)">通过</el-button>
           <el-button size="small" type="danger" plain @click="reject(row)">驳回</el-button>
         </template>
       </el-table-column>
     </el-table>
     <el-empty v-if="!loading && list.length === 0" description="暂无待审核题目" />
+
+    <el-dialog v-model="aiVisible" :title="aiTitle" width="780px" top="6vh">
+      <div v-loading="aiLoading" class="ai-body">
+        <MarkdownRenderer v-if="aiContent" :content="aiContent" />
+        <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+    </el-dialog>
   </el-card>
 </template>
 
 <style scoped>
 .toolbar {
   margin-bottom: 16px;
+}
+.ai-body {
+  min-height: 240px;
+  max-height: 56vh;
+  overflow-y: auto;
 }
 </style>

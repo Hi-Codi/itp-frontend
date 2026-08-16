@@ -57,7 +57,7 @@ onMounted(fetchList)
       <el-form-item>
         <el-input
           v-model="query.keyword"
-          placeholder="搜索题目名称"
+          placeholder="输入题目编号或名称搜索"
           clearable
           style="width: 220px"
           @keyup.enter="onSearch"

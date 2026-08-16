@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 interface Overview {
   users: number
@@ -41,6 +42,25 @@ const roleLabel: Record<string, string> = {
   student: '学生',
   teacher: '教师',
   admin: '管理员',
+}
+
+// ---- AI 运营报告 ----
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiContent = ref('')
+
+async function openAiReport() {
+  aiVisible.value = true
+  aiLoading.value = true
+  aiContent.value = ''
+  try {
+    const data = await http.post<{ content: string }>('/ai/platform-report')
+    aiContent.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiLoading.value = false
+  }
 }
 
 onMounted(async () => {
@@ -106,6 +126,7 @@ onMounted(async () => {
           <el-button size="small" :loading="exporting" @click="exportProblems">
             导出题库 JSON
           </el-button>
+          <el-button size="small" @click="openAiReport">AI 运营报告</el-button>
         </div>
       </template>
       <el-row :gutter="16">
@@ -133,6 +154,13 @@ onMounted(async () => {
         <el-table-column prop="cnt" label="数量" />
       </el-table>
     </el-card>
+
+    <el-dialog v-model="aiVisible" title="AI 平台运营报告" width="780px" top="6vh">
+      <div v-loading="aiLoading" class="ai-body">
+        <MarkdownRenderer v-if="aiContent" :content="aiContent" />
+        <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -166,5 +194,10 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.ai-body {
+  min-height: 240px;
+  max-height: 56vh;
+  overflow-y: auto;
 }
 </style>

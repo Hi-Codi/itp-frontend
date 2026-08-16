@@ -19,6 +19,7 @@ interface Problem {
 const router = useRouter()
 const list = ref<Problem[]>([])
 const loading = ref(false)
+const keyword = ref('')
 
 const statusMap: Record<
   string,
@@ -33,11 +34,22 @@ const statusMap: Record<
 async function fetchList() {
   loading.value = true
   try {
-    const data = await http.get<Problem[]>('/problems/my')
+    const data = await http.get<Problem[]>('/problems/my', {
+      params: { keyword: keyword.value || undefined },
+    })
     list.value = data
   } finally {
     loading.value = false
   }
+}
+
+function onSearch() {
+  fetchList()
+}
+
+function onReset() {
+  keyword.value = ''
+  fetchList()
 }
 
 async function remove(row: Problem) {
@@ -67,6 +79,18 @@ onMounted(fetchList)
 <template>
   <el-card shadow="never">
     <div class="toolbar">
+      <div class="search">
+        <el-input
+          v-model="keyword"
+          placeholder="输入题目编号或名称搜索"
+          clearable
+          style="width: 260px"
+          @keyup.enter="onSearch"
+          @clear="onSearch"
+        />
+        <el-button type="primary" @click="onSearch">搜索</el-button>
+        <el-button @click="onReset">重置</el-button>
+      </div>
       <el-button type="primary" @click="router.push('/teacher/problem/edit')">新建题目</el-button>
     </div>
     <el-table :data="list" v-loading="loading">
@@ -111,5 +135,14 @@ onMounted(fetchList)
 <style scoped>
 .toolbar {
   margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 </style>
