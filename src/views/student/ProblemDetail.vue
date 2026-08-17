@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
 import http from '@/api/http'
 import CodeEditor from '@/components/CodeEditor.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { useAuthStore } from '@/stores/auth'
 import { diffTag } from '@/utils/difficulty'
 
 interface TestCase {
@@ -38,6 +39,10 @@ const route = useRoute()
 const router = useRouter()
 const problemId = Number(route.params.id)
 
+const auth = useAuthStore()
+const myUserId = computed(() => auth.user?.id)
+const isAdmin = computed(() => auth.role === 'admin')
+
 const loading = ref(false)
 const submitting = ref(false)
 const problem = ref<Problem | null>(null)
@@ -55,6 +60,23 @@ int main() {
 const defaultPython = `# 在这里编写你的代码
 `
 
+const defaultJava = `import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        // 在这里编写你的代码
+    }
+}`
+
+const defaultGo = `package main
+
+import "fmt"
+
+func main() {
+    // 在这里编写你的代码
+}`
+
 const sampleCases = computed(() => problem.value?.testCases.filter((t) => t.isSample) ?? [])
 const hiddenCases = computed(() => problem.value?.testCases.filter((t) => !t.isSample) ?? [])
 
@@ -67,11 +89,15 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  loadSolutions()
 })
 
 function changeLanguage(lang: string) {
   language.value = lang
-  code.value = lang === 'python' ? defaultPython : defaultCpp
+  if (lang === 'python') code.value = defaultPython
+  else if (lang === 'java') code.value = defaultJava
+  else if (lang === 'go') code.value = defaultGo
+  else code.value = defaultCpp
 }
 
 async function toggleFavorite() {
@@ -145,6 +171,108 @@ async function aiAsk() {
     aiAsking.value = false
   }
 }
+
+// ---- 题解讨论区 ----
+interface Solution {
+  id: number
+  userId: number
+  content: string
+  createdAt: string
+  authorName: string
+  likeCount: number
+  commentCount: number
+  liked: boolean
+}
+interface SolutionComment {
+  id: number
+  content: string
+  createdAt: string
+  authorName: string
+}
+const solutions = ref<Solution[]>([])
+const solutionsLoading = ref(false)
+const solutionDialog = ref(false)
+const editingSolutionId = ref<number | null>(null)
+const solutionContent = ref('')
+const solutionSaving = ref(false)
+const commentsVisible = ref<number | null>(null)
+const comments = ref<SolutionComment[]>([])
+const commentInput = ref('')
+const commentSending = ref(false)
+
+async function loadSolutions() {
+  solutionsLoading.value = true
+  try {
+    solutions.value = await http.get<Solution[]>(`/solutions/problem/${problemId}`)
+  } finally {
+    solutionsLoading.value = false
+  }
+}
+
+function openSolutionCreate() {
+  editingSolutionId.value = null
+  solutionContent.value = ''
+  solutionDialog.value = true
+}
+
+function openSolutionEdit(s: Solution) {
+  editingSolutionId.value = s.id
+  solutionContent.value = s.content
+  solutionDialog.value = true
+}
+
+async function saveSolution() {
+  if (!solutionContent.value.trim()) return ElMessage.warning('请输入题解内容')
+  solutionSaving.value = true
+  try {
+    if (editingSolutionId.value) {
+      await http.patch(`/solutions/${editingSolutionId.value}`, { content: solutionContent.value })
+    } else {
+      await http.post('/solutions', { problemId, content: solutionContent.value })
+    }
+    ElMessage.success('已保存')
+    solutionDialog.value = false
+    loadSolutions()
+  } finally {
+    solutionSaving.value = false
+  }
+}
+
+async function deleteSolution(s: Solution) {
+  await ElMessageBox.confirm('确定删除该题解？', '删除确认', { type: 'warning' })
+  await http.delete(`/solutions/${s.id}`)
+  ElMessage.success('已删除')
+  loadSolutions()
+}
+
+async function toggleLike(s: Solution) {
+  const data = await http.post<{ liked: boolean }>(`/solutions/${s.id}/like`)
+  s.liked = data.liked
+  s.likeCount += data.liked ? 1 : -1
+}
+
+async function toggleComments(s: Solution) {
+  if (commentsVisible.value === s.id) {
+    commentsVisible.value = null
+    return
+  }
+  commentsVisible.value = s.id
+  comments.value = await http.get<SolutionComment[]>(`/solutions/${s.id}/comments`)
+}
+
+async function sendComment(s: Solution) {
+  const content = commentInput.value.trim()
+  if (!content) return
+  commentSending.value = true
+  try {
+    await http.post(`/solutions/${s.id}/comments`, { content })
+    commentInput.value = ''
+    s.commentCount += 1
+    comments.value = await http.get<SolutionComment[]>(`/solutions/${s.id}/comments`)
+  } finally {
+    commentSending.value = false
+  }
+}
 </script>
 
 <template>
@@ -213,6 +341,72 @@ async function aiAsk() {
           <div v-if="hiddenCases.length" class="hide-tip">
             该题另有 {{ hiddenCases.length }} 组评测数据。
           </div>
+
+          <el-divider />
+          <div class="solutions-head">
+            <h3>题解（{{ solutions.length }}）</h3>
+            <el-button size="small" type="primary" plain @click="openSolutionCreate"
+              >发布题解</el-button
+            >
+          </div>
+          <div v-loading="solutionsLoading" class="solutions">
+            <el-empty
+              v-if="!solutionsLoading && !solutions.length"
+              description="暂无题解，快来发布第一个吧"
+              :image-size="60"
+            />
+            <div v-for="s in solutions" :key="s.id" class="solution-card">
+              <div class="solution-head">
+                <span class="author">{{ s.authorName }}</span>
+                <span class="time">{{ s.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+                <span class="spacer" />
+                <el-button
+                  size="small"
+                  text
+                  :type="s.liked ? 'warning' : 'default'"
+                  @click="toggleLike(s)"
+                >
+                  👍 {{ s.likeCount }}
+                </el-button>
+                <el-button size="small" text @click="toggleComments(s)"
+                  >💬 {{ s.commentCount }}</el-button
+                >
+                <el-button
+                  v-if="s.userId === myUserId || isAdmin"
+                  size="small"
+                  text
+                  @click="openSolutionEdit(s)"
+                  >编辑</el-button
+                >
+                <el-button
+                  v-if="s.userId === myUserId || isAdmin"
+                  size="small"
+                  text
+                  type="danger"
+                  @click="deleteSolution(s)"
+                  >删除</el-button
+                >
+              </div>
+              <MarkdownRenderer :content="s.content" />
+              <div v-if="commentsVisible === s.id" class="comments">
+                <div v-for="cm in comments" :key="cm.id" class="comment-item">
+                  <b>{{ cm.authorName }}</b>
+                  <span class="comment-text">{{ cm.content }}</span>
+                  <span class="time">{{ cm.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+                </div>
+                <div class="comment-input">
+                  <el-input
+                    v-model="commentInput"
+                    placeholder="写评论...（回车发送）"
+                    @keyup.enter="sendComment(s)"
+                  />
+                  <el-button type="primary" :loading="commentSending" @click="sendComment(s)"
+                    >评论</el-button
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="editor-panel">
@@ -220,6 +414,8 @@ async function aiAsk() {
             <el-radio-group v-model="language" @change="changeLanguage">
               <el-radio-button value="cpp">C++</el-radio-button>
               <el-radio-button value="python">Python</el-radio-button>
+              <el-radio-button value="java">Java</el-radio-button>
+              <el-radio-button value="go">Go</el-radio-button>
             </el-radio-group>
             <el-button type="primary" :loading="submitting" @click="handleSubmit"
               >提交代码</el-button
@@ -244,6 +440,24 @@ async function aiAsk() {
         <el-button type="primary" :loading="aiAsking" @click="aiAsk">提问</el-button>
         <el-button :loading="aiLoading" @click="aiExplain">重新讲解</el-button>
       </div>
+    </el-dialog>
+
+    <el-dialog
+      v-model="solutionDialog"
+      :title="editingSolutionId ? '编辑题解' : '发布题解'"
+      width="720px"
+      top="6vh"
+    >
+      <el-input
+        v-model="solutionContent"
+        type="textarea"
+        :rows="10"
+        placeholder="支持 Markdown，可包含代码块"
+      />
+      <template #footer>
+        <el-button @click="solutionDialog = false">取消</el-button>
+        <el-button type="primary" :loading="solutionSaving" @click="saveSolution">保存</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -271,6 +485,14 @@ async function aiAsk() {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editor-toolbar :deep(.el-radio-group) {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow-x: auto;
 }
 .problem-head h2 {
   margin: 0 0 8px;
@@ -311,5 +533,57 @@ async function aiAsk() {
 .ai-ask {
   display: flex;
   gap: 8px;
+}
+.solutions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.solution-card {
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.solution-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.solution-head .author {
+  font-weight: 600;
+}
+.solution-head .time {
+  color: #909399;
+  font-size: 12px;
+}
+.solution-head .spacer {
+  flex: 1;
+}
+.comments {
+  margin-top: 10px;
+  border-top: 1px dashed #ebeef5;
+  padding-top: 8px;
+}
+.comment-item {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.comment-item .comment-text {
+  flex: 1;
+}
+.comment-item .time {
+  color: #909399;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.comment-input {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
 </style>

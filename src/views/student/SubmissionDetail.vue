@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import http from '@/api/http'
 import CodeEditor from '@/components/CodeEditor.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { languageLabel } from '@/utils/language'
 
 interface JudgeItem {
   caseId: number
@@ -126,6 +127,35 @@ async function openAi(mode: 'reason' | 'review') {
     aiLoading.value = false
   }
 }
+
+// ---- 提交代码对比 ----
+interface DiffLine {
+  type: 'same' | 'remove' | 'add'
+  text: string
+}
+interface DiffData {
+  current: { id: number; submittedAt: string; status: string }
+  base: { id: number; submittedAt: string; status: string }
+  diff: DiffLine[]
+}
+const diffVisible = ref(false)
+const diffLoading = ref(false)
+const diffData = ref<DiffData | null>(null)
+
+async function openDiff(baseId: number) {
+  diffVisible.value = true
+  diffLoading.value = true
+  diffData.value = null
+  try {
+    diffData.value = await http.get<DiffData>(`/submissions/${id}/diff`, {
+      params: { base: baseId },
+    })
+  } catch (e: any) {
+    ElMessage.error(e?.message || '获取对比失败')
+  } finally {
+    diffLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -152,7 +182,7 @@ async function openAi(mode: 'reason' | 'review') {
         <el-link type="primary" @click="$router.push(`/student/problems/${sub.problemId}`)">
           {{ sub.problemId }}. {{ sub.problemTitle }}
         </el-link>
-        <span>语言：{{ sub.language === 'cpp' ? 'C++' : 'Python' }}</span>
+        <span>语言：{{ languageLabel(sub.language) }}</span>
         <span>提交人：{{ sub.username }}</span>
         <span>时间：{{ sub.submittedAt }}</span>
       </div>
@@ -172,6 +202,15 @@ async function openAi(mode: 'reason' | 'review') {
               {{ statusMap[h.status]?.label || h.status }}
             </el-tag>
             {{ h.score }} 分 · {{ h.submittedAt.slice(0, 16).replace('T', ' ') }}
+            <el-button
+              v-if="h.id !== sub.id"
+              size="small"
+              text
+              type="primary"
+              @click.stop="openDiff(h.id)"
+            >
+              对比
+            </el-button>
           </span>
         </div>
       </div>
@@ -206,6 +245,35 @@ async function openAi(mode: 'reason' | 'review') {
       <div v-loading="aiLoading" class="ai-body">
         <MarkdownRenderer v-if="aiContent" :content="aiContent" />
         <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
+      </div>
+    </el-dialog>
+
+    <el-dialog v-model="diffVisible" title="提交代码对比" width="820px" top="6vh">
+      <div v-loading="diffLoading">
+        <template v-if="diffData">
+          <div class="diff-meta">
+            <el-tag type="info" size="small">
+              #{{ diffData.base.id }}（{{
+                diffData.base.submittedAt.slice(0, 16).replace('T', ' ')
+              }}
+              · {{ diffData.base.status }}）
+            </el-tag>
+            <span class="diff-arrow">→</span>
+            <el-tag size="small">
+              #{{ diffData.current.id }}（{{
+                diffData.current.submittedAt.slice(0, 16).replace('T', ' ')
+              }}
+              · {{ diffData.current.status }}）
+            </el-tag>
+          </div>
+          <pre class="diff-body"><code
+              v-for="(line, idx) in diffData.diff"
+              :key="idx"
+              :class="['diff-line', line.type]"
+              >{{ line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ' }} {{ line.text }}</code
+            ></pre>
+        </template>
+        <el-empty v-else-if="!diffLoading" description="加载中..." :image-size="60" />
       </div>
     </el-dialog>
   </div>
@@ -267,5 +335,41 @@ async function openAi(mode: 'reason' | 'review') {
   min-height: 240px;
   max-height: 56vh;
   overflow-y: auto;
+}
+.diff-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.diff-arrow {
+  color: #909399;
+}
+.diff-body {
+  max-height: 60vh;
+  overflow: auto;
+  background: #f7f8fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  padding: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.diff-line {
+  display: block;
+  white-space: pre-wrap;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+}
+.diff-line.add {
+  background: #e6ffed;
+  color: #1a7f37;
+}
+.diff-line.remove {
+  background: #ffebe9;
+  color: #cf222e;
+}
+.diff-line.same {
+  color: #24292f;
 }
 </style>

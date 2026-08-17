@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import http from '@/api/http'
 import { downloadCsv } from '@/utils/csv'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { languageLabel } from '@/utils/language'
 
 interface StudentOption {
   id: number
@@ -259,7 +260,7 @@ function aiProblemAnalysis() {
         </el-table-column>
         <el-table-column label="语言" width="100">
           <template #default="{ row }">
-            {{ row.language === 'cpp' ? 'C++' : 'Python' }}
+            {{ languageLabel(row.language) }}
           </template>
         </el-table-column>
         <el-table-column label="状态" width="120">

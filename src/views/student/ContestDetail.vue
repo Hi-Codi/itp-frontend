@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import http from '@/api/http'
@@ -47,8 +47,25 @@ async function loadRanking() {
   ranking.value = data
 }
 
+let rankingTimer: number | null = null
+function startRankingAutoRefresh() {
+  stopRankingAutoRefresh()
+  rankingTimer = window.setInterval(loadRanking, 8000)
+}
+function stopRankingAutoRefresh() {
+  if (rankingTimer) {
+    window.clearInterval(rankingTimer)
+    rankingTimer = null
+  }
+}
+
 function onTabChange(name: string) {
-  if (name === 'ranking') loadRanking()
+  if (name === 'ranking') {
+    loadRanking()
+    startRankingAutoRefresh()
+  } else {
+    stopRankingAutoRefresh()
+  }
 }
 
 onMounted(async () => {
@@ -60,6 +77,8 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+onBeforeUnmount(stopRankingAutoRefresh)
 </script>
 
 <template>
@@ -99,6 +118,10 @@ onMounted(async () => {
         </el-tab-pane>
 
         <el-tab-pane label="实时排名" name="ranking">
+          <div class="ranking-bar">
+            <span class="refresh-tip">每 8 秒自动刷新</span>
+            <el-button size="small" @click="loadRanking">立即刷新</el-button>
+          </div>
           <el-table :data="ranking">
             <el-table-column type="index" label="排名" width="80" />
             <el-table-column prop="userId" label="用户 ID" width="100" />
@@ -138,6 +161,16 @@ onMounted(async () => {
   color: #606266;
 }
 .time {
+  color: #909399;
+  font-size: 13px;
+}
+.ranking-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.refresh-tip {
   color: #909399;
   font-size: 13px;
 }

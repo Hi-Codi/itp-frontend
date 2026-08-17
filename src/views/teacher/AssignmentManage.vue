@@ -242,6 +242,42 @@ function applyTemplate() {
   ElMessage.success(`已套用模板「${tpl.name}」，共 ${tpl.problemCount} 题`)
 }
 
+// ---- AI 智能组卷 ----
+const paperDialog = ref(false)
+const paperLoading = ref(false)
+const paperCount = ref(5)
+const paperMinDiff = ref(1)
+const paperMaxDiff = ref(10)
+const paperTarget = ref('')
+const paperNote = ref('')
+
+function openPaper() {
+  paperDialog.value = true
+}
+
+async function generatePaper() {
+  paperLoading.value = true
+  paperNote.value = ''
+  try {
+    const data = await http.post<{
+      problems: { id: number; title: string; score: number }[]
+      note: string
+    }>('/ai/paper', {
+      count: paperCount.value,
+      minDiff: paperMinDiff.value,
+      maxDiff: paperMaxDiff.value,
+      target: paperTarget.value,
+    })
+    form.problemIds = data.problems.map((p) => p.id)
+    paperNote.value = data.note
+    ElMessage.success(`已生成 ${data.problems.length} 道题`)
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 组卷失败')
+  } finally {
+    paperLoading.value = false
+  }
+}
+
 onMounted(() => {
   fetchList()
   fetchClassOptions()
@@ -338,6 +374,7 @@ onMounted(() => {
               />
             </el-select>
             <el-button @click="openTemplatePicker">从模板加载</el-button>
+            <el-button type="primary" plain @click="openPaper">AI 组卷</el-button>
           </div>
         </el-form-item>
       </el-form>
@@ -359,6 +396,33 @@ onMounted(() => {
       <template #footer>
         <el-button @click="templateDialog = false">取消</el-button>
         <el-button type="primary" @click="applyTemplate">套用</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="paperDialog" title="AI 智能组卷" width="520px">
+      <el-form label-width="90px">
+        <el-form-item label="题目数量">
+          <el-input-number v-model="paperCount" :min="1" :max="20" />
+        </el-form-item>
+        <el-form-item label="难度范围">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <el-input-number v-model="paperMinDiff" :min="1" :max="10" />
+            <span>~</span>
+            <el-input-number v-model="paperMaxDiff" :min="1" :max="10" />
+          </div>
+        </el-form-item>
+        <el-form-item label="目标说明">
+          <el-input v-model="paperTarget" placeholder="如：入门练习 / 竞赛冲刺 / 考前复习" />
+        </el-form-item>
+        <el-form-item v-if="paperNote">
+          <el-alert type="success" :title="paperNote" :closable="false" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="paperDialog = false">取消</el-button>
+        <el-button type="primary" :loading="paperLoading" @click="generatePaper">
+          生成试卷
+        </el-button>
       </template>
     </el-dialog>
   </el-card>

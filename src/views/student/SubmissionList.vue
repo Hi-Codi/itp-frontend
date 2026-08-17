@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
+import { languageLabel } from '@/utils/language'
 
 interface Submission {
   id: number
@@ -58,7 +59,7 @@ onMounted(async () => {
         </template>
       </el-table-column>
       <el-table-column label="语言" width="100">
-        <template #default="{ row }">{{ row.language === 'cpp' ? 'C++' : 'Python' }}</template>
+        <template #default="{ row }">{{ languageLabel(row.language) }}</template>
       </el-table-column>
       <el-table-column label="状态" width="120">
         <template #default="{ row }">

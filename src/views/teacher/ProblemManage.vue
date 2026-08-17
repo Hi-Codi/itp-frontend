@@ -52,6 +52,42 @@ function onReset() {
   fetchList()
 }
 
+// ---- 批量导入 ----
+const importDialog = ref(false)
+const importText = ref('')
+const importLoading = ref(false)
+const importResult = ref<{
+  success: number
+  failed: number
+  errors: { index: number; message: string }[]
+} | null>(null)
+
+async function submitImport() {
+  let items: unknown
+  try {
+    items = JSON.parse(importText.value)
+  } catch {
+    ElMessage.warning('JSON 格式不正确')
+    return
+  }
+  importLoading.value = true
+  importResult.value = null
+  try {
+    const data = await http.post<{
+      success: number
+      failed: number
+      errors: { index: number; message: string }[]
+    }>('/problems/import', items)
+    importResult.value = data
+    ElMessage.success(`导入完成：成功 ${data.success}，失败 ${data.failed}`)
+    fetchList()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '导入失败')
+  } finally {
+    importLoading.value = false
+  }
+}
+
 async function remove(row: Problem) {
   await ElMessageBox.confirm(`确定删除题目「${row.title}」吗？删除后不可恢复。`, '提示', {
     type: 'warning',
@@ -91,6 +127,7 @@ onMounted(fetchList)
         <el-button type="primary" @click="onSearch">搜索</el-button>
         <el-button @click="onReset">重置</el-button>
       </div>
+      <el-button @click="importDialog = true">批量导入</el-button>
       <el-button type="primary" @click="router.push('/teacher/problem/edit')">新建题目</el-button>
     </div>
     <el-table :data="list" v-loading="loading">
@@ -129,6 +166,34 @@ onMounted(fetchList)
         </template>
       </el-table-column>
     </el-table>
+
+    <el-dialog v-model="importDialog" title="批量导入题目（JSON）" width="720px">
+      <el-alert
+        type="info"
+        :closable="false"
+        style="margin-bottom: 12px"
+        title="粘贴 JSON 数组，每项为一道题。title 必填，difficulty 为 1~10 数字。"
+      />
+      <el-input
+        v-model="importText"
+        type="textarea"
+        :rows="12"
+        placeholder='[{"title":"题目A","description":"...","difficulty":3,"tags":["入门"]}]'
+      />
+      <el-alert
+        v-if="importResult"
+        :type="importResult.failed ? 'warning' : 'success'"
+        :closable="false"
+        style="margin-top: 12px"
+        :title="`导入完成：成功 ${importResult.success}，失败 ${importResult.failed}`"
+      />
+      <template #footer>
+        <el-button @click="importDialog = false">关闭</el-button>
+        <el-button type="primary" :loading="importLoading" @click="submitImport">
+          开始导入
+        </el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 

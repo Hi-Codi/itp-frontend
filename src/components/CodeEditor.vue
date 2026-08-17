@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { cpp } from '@codemirror/lang-cpp'
+import { go } from '@codemirror/lang-go'
+import { java } from '@codemirror/lang-java'
 import { python } from '@codemirror/lang-python'
 import { Compartment, EditorState } from '@codemirror/state'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -21,35 +23,57 @@ let view: EditorView | null = null
 const languageCompartment = new Compartment()
 
 function languageExtension(lang: string) {
-  return lang === 'python' ? python() : cpp()
+  if (lang === 'python') return python()
+  if (lang === 'java') return java()
+  if (lang === 'go') return go()
+  return cpp()
 }
 
 function createView() {
   if (!container.value) return
-  view = new EditorView({
-    state: EditorState.create({
-      doc: props.modelValue,
-      extensions: [
-        basicSetup,
-        oneDark,
-        languageCompartment.of(languageExtension(props.language ?? 'cpp')),
-        EditorView.editable.of(!props.readonly),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
-            emit('update:modelValue', update.state.doc.toString())
-          }
+  try {
+    view = new EditorView({
+      state: EditorState.create({
+        doc: props.modelValue,
+        extensions: [
+          basicSetup,
+          oneDark,
+          languageCompartment.of(languageExtension(props.language ?? 'cpp')),
+          EditorView.editable.of(!props.readonly),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              emit('update:modelValue', update.state.doc.toString())
+            }
+          }),
+        ],
+      }),
+      parent: container.value,
+    })
+  } catch (e) {
+    console.error('[CodeEditor] 编辑器初始化失败，回退基础模式:', e)
+    try {
+      view = new EditorView({
+        state: EditorState.create({
+          doc: props.modelValue,
+          extensions: [basicSetup, oneDark, EditorView.editable.of(!props.readonly)],
         }),
-      ],
-    }),
-    parent: container.value,
-  })
+        parent: container.value,
+      })
+    } catch {
+      /* 忽略 */
+    }
+  }
 }
 
 function syncLanguage(lang: string) {
   if (view) {
-    view.dispatch({
-      effects: languageCompartment.reconfigure(languageExtension(lang)),
-    })
+    try {
+      view.dispatch({
+        effects: languageCompartment.reconfigure(languageExtension(lang)),
+      })
+    } catch {
+      // 语言扩展切换失败时保持编辑器可用
+    }
   }
 }
 

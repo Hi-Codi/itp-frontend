@@ -63,6 +63,40 @@ async function openAiReport() {
   }
 }
 
+// ---- 数据备份 ----
+interface BackupItem {
+  name: string
+  size: number
+  createdAt: string
+}
+const backups = ref<BackupItem[]>([])
+const backupLoading = ref(false)
+const backupRunning = ref(false)
+
+async function loadBackups() {
+  backupLoading.value = true
+  try {
+    backups.value = await http.get<BackupItem[]>('/stats/backups')
+  } catch {
+    backups.value = []
+  } finally {
+    backupLoading.value = false
+  }
+}
+
+async function runBackup() {
+  backupRunning.value = true
+  try {
+    const data = await http.post<{ name: string }>('/stats/backup/run')
+    ElMessage.success(`备份完成：${data.name}`)
+    loadBackups()
+  } catch (e: any) {
+    ElMessage.error(e?.message || '备份失败')
+  } finally {
+    backupRunning.value = false
+  }
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -77,6 +111,7 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  loadBackups()
 })
 </script>
 
@@ -153,6 +188,29 @@ onMounted(async () => {
         </el-table-column>
         <el-table-column prop="cnt" label="数量" />
       </el-table>
+    </el-card>
+
+    <el-card shadow="never" style="margin-top: 16px">
+      <template #header>
+        <div class="card-head">
+          <span>数据备份（每日自动备份，保留最近 7 份）</span>
+          <el-button size="small" type="primary" :loading="backupRunning" @click="runBackup">
+            立即备份
+          </el-button>
+        </div>
+      </template>
+      <el-table :data="backups" v-loading="backupLoading" size="small">
+        <el-table-column prop="name" label="备份文件" min-width="260" />
+        <el-table-column label="大小" width="120">
+          <template #default="{ row }">{{ (row.size / 1024).toFixed(1) }} KB</template>
+        </el-table-column>
+        <el-table-column prop="createdAt" label="时间" width="200" />
+      </el-table>
+      <el-empty
+        v-if="!backupLoading && !backups.length"
+        description="暂无备份，点击「立即备份」创建"
+        :image-size="60"
+      />
     </el-card>
 
     <el-dialog v-model="aiVisible" title="AI 平台运营报告" width="780px" top="6vh">

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import { DIFF_LEVELS, diffTag } from '@/utils/difficulty'
 
 interface Problem {
@@ -42,11 +44,87 @@ function openProblem(row: Problem) {
   router.push(`/student/problems/${row.id}`)
 }
 
-onMounted(fetchList)
+// ---- 今日推荐 ----
+interface RecommendItem {
+  id: number
+  title: string
+  difficulty: number
+  reason: string
+}
+const recommends = ref<RecommendItem[]>([])
+const recoLoading = ref(false)
+const aiRecoLoading = ref(false)
+const aiRecoText = ref('')
+
+async function loadRecommends() {
+  recoLoading.value = true
+  try {
+    recommends.value = await http.get<RecommendItem[]>('/problems/recommend', {
+      params: { limit: 5 },
+    })
+  } catch {
+    recommends.value = []
+  } finally {
+    recoLoading.value = false
+  }
+}
+
+async function aiRecommend() {
+  if (!recommends.value.length) return
+  aiRecoLoading.value = true
+  aiRecoText.value = ''
+  try {
+    const data = await http.post<{ content: string }>('/ai/recommend', {
+      problemIds: recommends.value.map((r) => r.id),
+    })
+    aiRecoText.value = data.content
+  } catch (e: any) {
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    aiRecoLoading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchList()
+  loadRecommends()
+})
 </script>
 
 <template>
   <el-card shadow="never">
+    <el-card v-if="recommends.length" shadow="never" class="reco-card" style="margin-bottom: 16px">
+      <template #header>
+        <div class="reco-head">
+          <span>🎯 今日推荐</span>
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            :loading="aiRecoLoading"
+            @click="aiRecommend"
+          >
+            AI 推荐语
+          </el-button>
+        </div>
+      </template>
+      <div v-loading="recoLoading">
+        <div
+          v-for="r in recommends"
+          :key="r.id"
+          class="reco-item"
+          @click="router.push(`/student/problems/${r.id}`)"
+        >
+          <el-tag size="small" :type="diffTag(r.difficulty).type" class="reco-diff">
+            {{ diffTag(r.difficulty).label }}
+          </el-tag>
+          <span class="reco-title">{{ r.id }}. {{ r.title }}</span>
+          <span class="reco-reason">{{ r.reason }}</span>
+        </div>
+        <MarkdownRenderer v-if="aiRecoText" :content="aiRecoText" class="reco-ai" />
+      </div>
+    </el-card>
+
     <el-radio-group v-model="query.kind" @change="onSearch" style="margin-bottom: 16px">
       <el-radio-button value="">全部题目</el-radio-button>
       <el-radio-button value="favorite">我的收藏</el-radio-button>
@@ -125,5 +203,39 @@ onMounted(fetchList)
 <style scoped>
 .clickable :deep(.el-table__row) {
   cursor: pointer;
+}
+.reco-card {
+  background: #f8faff;
+  border-color: #d9e4ff;
+}
+.reco-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reco-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.reco-item:hover .reco-title {
+  color: #409eff;
+}
+.reco-diff {
+  flex-shrink: 0;
+}
+.reco-title {
+  color: #303133;
+}
+.reco-reason {
+  color: #909399;
+  font-size: 12px;
+}
+.reco-ai {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e4e7ed;
 }
 </style>

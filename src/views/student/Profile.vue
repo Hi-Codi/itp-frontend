@@ -4,6 +4,7 @@ import * as echarts from 'echarts'
 
 import http from '@/api/http'
 import UserProfileForm from '@/components/UserProfileForm.vue'
+import { languageLabel } from '@/utils/language'
 
 interface Stats {
   submissions: number
@@ -80,7 +81,7 @@ function renderCharts(data: Stats) {
           type: 'pie',
           radius: ['40%', '68%'],
           data: data.language.map((l) => ({
-            name: l.language === 'cpp' ? 'C++' : 'Python',
+            name: languageLabel(l.language),
             value: l.count,
           })),
         },
