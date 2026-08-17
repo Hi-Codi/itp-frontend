@@ -31,6 +31,7 @@ interface Submission {
   timeUsed: number
   memoryUsed: number
   judgeDetail: JudgeItem[]
+  judgeSource?: string
   submittedAt: string
 }
 
@@ -183,6 +184,7 @@ async function openDiff(baseId: number) {
           {{ sub.problemId }}. {{ sub.problemTitle }}
         </el-link>
         <span>语言：{{ languageLabel(sub.language) }}</span>
+        <el-tag v-if="sub.judgeSource === 'luogu'" size="small" type="warning">洛谷评测</el-tag>
         <span>提交人：{{ sub.username }}</span>
         <span>时间：{{ sub.submittedAt }}</span>
       </div>

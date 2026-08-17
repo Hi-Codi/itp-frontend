@@ -42,6 +42,7 @@ const form = reactive({
   timeLimit: 1000,
   memoryLimit: 256,
   isPublic: false,
+  lgPid: '',
 })
 
 const testCases = ref<TestCase[]>([])
@@ -72,6 +73,7 @@ onMounted(async () => {
         timeLimit: number
         memoryLimit: number
         isPublic: boolean
+        lgPid: string
         testCases: TestCase[]
       }>(`/problems/${id}/manage`)
       Object.assign(form, {
@@ -87,6 +89,7 @@ onMounted(async () => {
         timeLimit: data.timeLimit,
         memoryLimit: data.memoryLimit,
         isPublic: data.isPublic,
+        lgPid: data.lgPid ?? '',
       })
       testCases.value = data.testCases ?? []
     } finally {
@@ -220,6 +223,14 @@ async function aiSuggestTags() {
           </el-select>
           <el-button :loading="aiTagLoading" @click="aiSuggestTags">AI 推荐标签</el-button>
         </div>
+      </el-form-item>
+
+      <el-form-item label="洛谷题目 PID">
+        <el-input
+          v-model="form.lgPid"
+          placeholder="如 P1001（绑定后提交走洛谷远程评测，留空则本地评测）"
+          maxlength="50"
+        />
       </el-form-item>
 
       <el-form-item>

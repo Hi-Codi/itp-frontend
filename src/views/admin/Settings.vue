@@ -159,9 +159,68 @@ async function testAiConfig() {
   }
 }
 
+// ---- 洛谷远程评测 ----
+interface LgConfigResp {
+  enabled: boolean
+  baseUrl: string
+  tokenSet: boolean
+}
+const lgLoading = ref(false)
+const lgSaving = ref(false)
+const lgTesting = ref(false)
+const lgTestResult = ref<{ ok: boolean; message: string } | null>(null)
+const lgForm = reactive({ enabled: false, token: '', baseUrl: '' })
+
+async function fetchLgConfig() {
+  lgLoading.value = true
+  try {
+    const data = await http.get<LgConfigResp>('/lg/config')
+    lgForm.enabled = data.enabled
+    lgForm.baseUrl = data.baseUrl
+    if (!data.tokenSet) lgForm.token = ''
+  } finally {
+    lgLoading.value = false
+  }
+}
+
+async function saveLgConfig() {
+  lgSaving.value = true
+  try {
+    await http.put('/lg/config', {
+      enabled: lgForm.enabled,
+      token: lgForm.token,
+      baseUrl: lgForm.baseUrl,
+    })
+    if (lgForm.enabled) ElMessage.success('洛谷远程评测已保存并启用')
+    else ElMessage.warning('已保存，但洛谷远程评测未启用')
+    lgTestResult.value = null
+    lgForm.token = ''
+    fetchLgConfig()
+  } finally {
+    lgSaving.value = false
+  }
+}
+
+async function testLgConfig() {
+  lgTesting.value = true
+  lgTestResult.value = null
+  try {
+    const data = await http.post<{ ok: boolean; status: number }>('/lg/test', {
+      token: lgForm.token || undefined,
+      baseUrl: lgForm.baseUrl,
+    })
+    lgTestResult.value = { ok: true, message: `鉴权通过（HTTP ${data.status}）` }
+  } catch (e: any) {
+    lgTestResult.value = { ok: false, message: e?.message || '连接失败' }
+  } finally {
+    lgTesting.value = false
+  }
+}
+
 onMounted(() => {
   fetchConfigs()
   fetchAiConfig()
+  fetchLgConfig()
 })
 </script>
 
@@ -242,6 +301,39 @@ onMounted(() => {
         <el-alert
           :type="aiTestResult.ok ? 'success' : 'error'"
           :title="aiTestResult.ok ? `连接成功：${aiTestResult.message}` : aiTestResult.message"
+          :closable="false"
+        />
+      </el-form-item>
+    </el-form>
+  </el-card>
+
+  <el-card shadow="never" style="margin-top: 16px" v-loading="lgLoading">
+    <template #header>洛谷远程评测（LGAPI，手动开启）</template>
+    <el-form label-width="130px" style="max-width: 660px">
+      <el-form-item label="启用洛谷评测">
+        <el-switch v-model="lgForm.enabled" />
+        <div class="hint">开启后，绑定洛谷 PID 的题目提交将走洛谷远程评测，其余走本地判题</div>
+      </el-form-item>
+      <el-form-item label="OpenApp Token">
+        <el-input
+          v-model="lgForm.token"
+          type="password"
+          show-password
+          placeholder="形如 user:pass（留空表示不修改）"
+        />
+        <div class="hint">洛谷开放平台 OpenApp Token，仅保存在服务端，不回显</div>
+      </el-form-item>
+      <el-form-item label="接口地址">
+        <el-input v-model="lgForm.baseUrl" placeholder="https://open-v1.lgapi.cn" />
+      </el-form-item>
+      <el-form-item>
+        <el-button :loading="lgTesting" @click="testLgConfig">测试连接</el-button>
+        <el-button type="primary" :loading="lgSaving" @click="saveLgConfig">保存配置</el-button>
+      </el-form-item>
+      <el-form-item v-if="lgTestResult">
+        <el-alert
+          :type="lgTestResult.ok ? 'success' : 'error'"
+          :title="lgTestResult.message"
           :closable="false"
         />
       </el-form-item>
