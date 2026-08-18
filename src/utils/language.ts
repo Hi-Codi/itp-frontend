@@ -9,6 +9,10 @@ export function languageLabel(lang: string): string {
       return 'Java'
     case 'go':
       return 'Go'
+    case 'rust':
+      return 'Rust'
+    case 'pascal':
+      return 'Pascal'
     default:
       return lang || 'C++'
   }

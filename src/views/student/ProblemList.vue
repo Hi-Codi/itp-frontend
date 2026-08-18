@@ -85,6 +85,40 @@ async function aiRecommend() {
   }
 }
 
+// ---- 错题 AI 复习计划 ----
+const planDialog = ref(false)
+const planLoading = ref(false)
+const planText = ref('')
+
+async function generatePlan() {
+  planLoading.value = true
+  planText.value = ''
+  planDialog.value = true
+  try {
+    const data = await http.get<{ list: Problem[] }>('/problems', {
+      params: { kind: 'wrong', pageSize: 100 },
+    })
+    const items = data.list.map((p) => ({
+      id: p.id,
+      title: p.title,
+      difficulty: p.difficulty,
+      tags: p.tags,
+    }))
+    if (!items.length) {
+      planDialog.value = false
+      ElMessage.warning('错题本为空，暂无可复习的错题')
+      return
+    }
+    const res = await http.post<{ content: string }>('/ai/review-plan', { items })
+    planText.value = res.content
+  } catch (e: any) {
+    planDialog.value = false
+    ElMessage.error(e?.message || 'AI 服务暂不可用')
+  } finally {
+    planLoading.value = false
+  }
+}
+
 onMounted(() => {
   fetchList()
   loadRecommends()
@@ -125,11 +159,22 @@ onMounted(() => {
       </div>
     </el-card>
 
-    <el-radio-group v-model="query.kind" @change="onSearch" style="margin-bottom: 16px">
-      <el-radio-button value="">全部题目</el-radio-button>
-      <el-radio-button value="favorite">我的收藏</el-radio-button>
-      <el-radio-button value="wrong">错题本</el-radio-button>
-    </el-radio-group>
+    <div class="plan-bar">
+      <el-radio-group v-model="query.kind" @change="onSearch">
+        <el-radio-button value="">全部题目</el-radio-button>
+        <el-radio-button value="favorite">我的收藏</el-radio-button>
+        <el-radio-button value="wrong">错题本</el-radio-button>
+      </el-radio-group>
+      <el-button
+        v-if="query.kind === 'wrong'"
+        type="warning"
+        plain
+        :loading="planLoading"
+        @click="generatePlan"
+      >
+        🧠 AI 复习计划
+      </el-button>
+    </div>
 
     <el-form inline>
       <el-form-item>
@@ -197,10 +242,27 @@ onMounted(() => {
       v-model:current-page="query.page"
       @current-change="fetchList"
     />
+
+    <el-dialog
+      v-model="planDialog"
+      title="🧠 AI 错题复习计划"
+      width="680px"
+      v-loading="planLoading"
+    >
+      <MarkdownRenderer :content="planText" />
+    </el-dialog>
   </el-card>
 </template>
 
 <style scoped>
+.plan-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .clickable :deep(.el-table__row) {
   cursor: pointer;
 }

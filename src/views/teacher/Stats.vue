@@ -86,6 +86,7 @@ onMounted(async () => {
   loadProblemOptions()
   loadClassCompare()
   loadClassOptions()
+  loadGrouping()
 })
 
 async function onSelect(id: number) {
@@ -150,6 +151,35 @@ async function loadClassCompare() {
     classCompare.value = await http.get<ClassCompare[]>('/stats/classes/compare')
   } catch {
     classCompare.value = []
+  }
+}
+
+// ---- 学生分层分组（A/B/C） ----
+interface GroupStudent {
+  id: number
+  username: string
+  name: string
+  classId: number | null
+  submissions: number
+  accepted: number
+  solvedProblems: number
+  group: 'A' | 'B' | 'C'
+}
+const grouping = ref<{
+  students: GroupStudent[]
+  summary: Record<'A' | 'B' | 'C', number>
+  thresholds: { A: number; B: number }
+} | null>(null)
+const groupingLoading = ref(false)
+
+async function loadGrouping() {
+  groupingLoading.value = true
+  try {
+    grouping.value = await http.get('/stats/grouping')
+  } catch {
+    grouping.value = null
+  } finally {
+    groupingLoading.value = false
   }
 }
 
@@ -359,6 +389,62 @@ function aiProblemAnalysis() {
       :image-size="60"
     />
 
+    <el-divider content-position="left">学生分层分组</el-divider>
+    <el-button
+      size="small"
+      style="margin-bottom: 12px"
+      :loading="groupingLoading"
+      @click="loadGrouping"
+    >
+      刷新分组
+    </el-button>
+    <el-row v-if="grouping" :gutter="16" class="cards">
+      <el-col :span="8">
+        <div class="stat">
+          <div class="num success">{{ grouping.summary.A }}</div>
+          <div class="label">A 组 · 优秀（通过 ≥ {{ grouping.thresholds.A }} 题）</div>
+        </div>
+      </el-col>
+      <el-col :span="8">
+        <div class="stat">
+          <div class="num warning">{{ grouping.summary.B }}</div>
+          <div class="label">B 组 · 良好（通过 ≥ {{ grouping.thresholds.B }} 题）</div>
+        </div>
+      </el-col>
+      <el-col :span="8">
+        <div class="stat">
+          <div class="num danger">{{ grouping.summary.C }}</div>
+          <div class="label">C 组 · 待加强（其余）</div>
+        </div>
+      </el-col>
+    </el-row>
+    <el-table
+      v-if="grouping && grouping.students.length"
+      :data="grouping.students"
+      size="small"
+      style="margin-top: 12px"
+    >
+      <el-table-column prop="username" label="用户名" min-width="120" />
+      <el-table-column prop="name" label="姓名" min-width="100" />
+      <el-table-column prop="submissions" label="总提交" width="90" />
+      <el-table-column prop="solvedProblems" label="通过题目" width="100" />
+      <el-table-column label="层级" width="90">
+        <template #default="{ row }">
+          <el-tag
+            :type="row.group === 'A' ? 'success' : row.group === 'B' ? 'warning' : 'danger'"
+            size="small"
+          >
+            {{ row.group }} 组
+          </el-tag>
+        </template>
+      </el-table-column>
+    </el-table>
+    <el-empty
+      v-else-if="grouping && !grouping.students.length"
+      description="暂无学生数据"
+      :image-size="60"
+    />
+
     <el-dialog v-model="classDialog" title="选择班级" width="420px">
       <el-select v-model="selectedClassId" placeholder="选择班级" style="width: 100%">
         <el-option v-for="c in classOptions" :key="c.id" :label="c.name" :value="c.id" />
@@ -404,6 +490,12 @@ function aiProblemAnalysis() {
 }
 .num.primary {
   color: #409eff;
+}
+.num.warning {
+  color: #e6a23c;
+}
+.num.danger {
+  color: #f56c6c;
 }
 .label {
   color: #909399;

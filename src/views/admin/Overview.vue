@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import * as echarts from 'echarts'
 
 import http from '@/api/http'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { languageLabel } from '@/utils/language'
 
 interface Overview {
   users: number
@@ -97,6 +99,135 @@ async function runBackup() {
   }
 }
 
+// ---- 数据趋势（注册 / 提交 / AC） ----
+interface TrendPoint {
+  date: string
+  register: number
+  submit: number
+  ac: number
+}
+const trends = ref<TrendPoint[]>([])
+const trendChartRef = ref<HTMLDivElement>()
+let trendChart: echarts.ECharts | null = null
+
+async function loadTrends() {
+  try {
+    trends.value = await http.get<TrendPoint[]>('/stats/trends', { params: { days: 14 } })
+    await nextTick()
+    if (trendChartRef.value) {
+      trendChart?.dispose()
+      trendChart = echarts.init(trendChartRef.value)
+      trendChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['注册', '提交', 'AC'] },
+        grid: { left: 40, right: 16, top: 40, bottom: 28 },
+        xAxis: { type: 'category', data: trends.value.map((t) => t.date.slice(5)) },
+        yAxis: { type: 'value', minInterval: 1 },
+        series: [
+          {
+            name: '注册',
+            type: 'bar',
+            barWidth: 12,
+            data: trends.value.map((t) => t.register),
+            itemStyle: { color: '#409eff' },
+          },
+          {
+            name: '提交',
+            type: 'line',
+            smooth: true,
+            data: trends.value.map((t) => t.submit),
+            itemStyle: { color: '#e6a23c' },
+          },
+          {
+            name: 'AC',
+            type: 'line',
+            smooth: true,
+            data: trends.value.map((t) => t.ac),
+            itemStyle: { color: '#67c23a' },
+          },
+        ],
+      })
+    }
+  } catch {
+    // 趋势加载失败时忽略
+  }
+}
+
+// ---- 判题机监控详情 ----
+interface JudgeDetail {
+  pending: number
+  judging: number
+  failed: {
+    id: number
+    username: string
+    problemTitle: string
+    status: string
+    language: string
+    submittedAt: string
+  }[]
+  languages: { language: string; count: number }[]
+  queue: {
+    id: number
+    username: string
+    problemTitle: string
+    status: string
+    language: string
+    submittedAt: string
+  }[]
+}
+const judgeDetail = ref<JudgeDetail | null>(null)
+const judgeDialog = ref(false)
+const judgeLoading = ref(false)
+const langChartRef = ref<HTMLDivElement>()
+let langChart: echarts.ECharts | null = null
+
+const judgeStatusMap: Record<string, { label: string; type: string }> = {
+  pending: { label: '待评测', type: 'info' },
+  judging: { label: '评测中', type: 'warning' },
+  wrong_answer: { label: '答案错误', type: 'danger' },
+  compile_error: { label: '编译错误', type: 'danger' },
+  time_limit_exceeded: { label: '超时', type: 'danger' },
+  memory_limit_exceeded: { label: '超内存', type: 'danger' },
+  runtime_error: { label: '运行错误', type: 'danger' },
+  partial: { label: '部分正确', type: 'warning' },
+}
+
+async function openJudgeDetail() {
+  judgeDialog.value = true
+  judgeLoading.value = true
+  try {
+    judgeDetail.value = await http.get<JudgeDetail>('/stats/judge/detail')
+    await nextTick()
+    if (langChartRef.value && judgeDetail.value.languages.length) {
+      langChart?.dispose()
+      langChart = echarts.init(langChartRef.value)
+      langChart.setOption({
+        tooltip: {},
+        legend: { bottom: 0 },
+        series: [
+          {
+            type: 'pie',
+            radius: ['40%', '68%'],
+            data: judgeDetail.value.languages.map((l) => ({
+              name: languageLabel(l.language),
+              value: l.count,
+            })),
+          },
+        ],
+      })
+    }
+  } catch (e: any) {
+    ElMessage.error(e?.message || '加载判题机详情失败')
+  } finally {
+    judgeLoading.value = false
+  }
+}
+
+onBeforeUnmount(() => {
+  trendChart?.dispose()
+  langChart?.dispose()
+})
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -112,6 +243,7 @@ onMounted(async () => {
     loading.value = false
   }
   loadBackups()
+  loadTrends()
 })
 </script>
 
@@ -161,6 +293,7 @@ onMounted(async () => {
           <el-button size="small" :loading="exporting" @click="exportProblems">
             导出题库 JSON
           </el-button>
+          <el-button size="small" @click="openJudgeDetail">判题机详情</el-button>
           <el-button size="small" @click="openAiReport">AI 运营报告</el-button>
         </div>
       </template>
@@ -178,6 +311,11 @@ onMounted(async () => {
           </div>
         </el-col>
       </el-row>
+    </el-card>
+
+    <el-card shadow="never" style="margin-top: 16px">
+      <template #header>数据趋势（近 14 天注册 / 提交 / AC）</template>
+      <div ref="trendChartRef" class="chart" />
     </el-card>
 
     <el-card shadow="never" style="margin-top: 16px">
@@ -219,6 +357,76 @@ onMounted(async () => {
         <el-empty v-else description="AI 正在思考，请稍候..." :image-size="60" />
       </div>
     </el-dialog>
+
+    <el-dialog
+      v-model="judgeDialog"
+      title="🖥️ 判题机监控"
+      width="860px"
+      top="6vh"
+      v-loading="judgeLoading"
+    >
+      <template v-if="judgeDetail">
+        <el-row :gutter="16" style="margin-bottom: 16px">
+          <el-col :span="8">
+            <div class="card">
+              <div class="num warning">{{ judgeDetail.pending }}</div>
+              <div class="label">待评测</div>
+            </div>
+          </el-col>
+          <el-col :span="8">
+            <div class="card">
+              <div class="num primary">{{ judgeDetail.judging }}</div>
+              <div class="label">评测中</div>
+            </div>
+          </el-col>
+          <el-col :span="8">
+            <div class="card">
+              <div class="num danger">{{ judgeDetail.failed.length }}</div>
+              <div class="label">最近失败任务</div>
+            </div>
+          </el-col>
+        </el-row>
+
+        <el-divider content-position="left">提交语言分布</el-divider>
+        <div ref="langChartRef" class="chart" style="height: 260px" />
+
+        <el-divider content-position="left">待评测 / 评测中队列（最新 20）</el-divider>
+        <el-table :data="judgeDetail.queue" size="small">
+          <el-table-column prop="id" label="提交" width="80" />
+          <el-table-column prop="username" label="用户" min-width="100" />
+          <el-table-column prop="problemTitle" label="题目" min-width="160" />
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="judgeStatusMap[row.status]?.type as any" size="small">
+                {{ judgeStatusMap[row.status]?.label || row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="语言" width="90">
+            <template #default="{ row }">{{ languageLabel(row.language) }}</template>
+          </el-table-column>
+          <el-table-column prop="submittedAt" label="提交时间" width="180" />
+        </el-table>
+
+        <el-divider content-position="left">最近失败任务（最新 20）</el-divider>
+        <el-table :data="judgeDetail.failed" size="small">
+          <el-table-column prop="id" label="提交" width="80" />
+          <el-table-column prop="username" label="用户" min-width="100" />
+          <el-table-column prop="problemTitle" label="题目" min-width="160" />
+          <el-table-column label="状态" width="110">
+            <template #default="{ row }">
+              <el-tag :type="judgeStatusMap[row.status]?.type as any" size="small">
+                {{ judgeStatusMap[row.status]?.label || row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="语言" width="90">
+            <template #default="{ row }">{{ languageLabel(row.language) }}</template>
+          </el-table-column>
+          <el-table-column prop="submittedAt" label="提交时间" width="180" />
+        </el-table>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -244,6 +452,9 @@ onMounted(async () => {
 .num.success {
   color: #67c23a;
 }
+.num.danger {
+  color: #f56c6c;
+}
 .label {
   color: #909399;
   margin-top: 8px;
@@ -252,6 +463,10 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.chart {
+  width: 100%;
+  height: 320px;
 }
 .ai-body {
   min-height: 240px;

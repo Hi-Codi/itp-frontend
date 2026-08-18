@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
+import { deadlineOf } from '@/utils/countdown'
 
 interface Assignment {
   id: number
@@ -38,7 +39,16 @@ onMounted(async () => {
       @click="router.push(`/student/assignments/${item.id}`)"
     >
       <div class="row">
-        <span class="title">{{ item.title }}</span>
+        <div>
+          <span class="title">{{ item.title }}</span>
+          <el-tag
+            :type="deadlineOf(item.startTime, item.endTime).type"
+            size="small"
+            style="margin-left: 8px"
+          >
+            {{ deadlineOf(item.startTime, item.endTime).label }}
+          </el-tag>
+        </div>
         <el-button
           type="primary"
           size="small"
@@ -48,7 +58,17 @@ onMounted(async () => {
         </el-button>
       </div>
       <p class="desc">{{ item.description }}</p>
-      <p class="time">起止：{{ item.startTime }} ~ {{ item.endTime }}</p>
+      <p class="time">
+        起止：{{ item.startTime }} ~ {{ item.endTime }}
+        <el-tag
+          v-if="deadlineOf(item.startTime, item.endTime).urgent"
+          type="danger"
+          size="small"
+          style="margin-left: 6px"
+        >
+          临近截止
+        </el-tag>
+      </p>
     </el-card>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
+import { deadlineOf } from '@/utils/countdown'
 
 interface Contest {
   id: number
@@ -52,6 +53,13 @@ onMounted(async () => {
           <span class="title">{{ item.title }}</span>
           <el-tag :type="statusOf(item).type" size="small" style="margin-left: 8px">
             {{ statusOf(item).label }}
+          </el-tag>
+          <el-tag
+            :type="deadlineOf(item.startTime, item.endTime).type"
+            size="small"
+            style="margin-left: 8px"
+          >
+            {{ deadlineOf(item.startTime, item.endTime).label }}
           </el-tag>
         </div>
         <el-button

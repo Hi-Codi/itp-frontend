@@ -16,7 +16,18 @@ interface Stats {
   language?: { language: string; count: number }[]
 }
 
+interface Achievement {
+  streakDays: number
+  maxStreakDays: number
+  exp: number
+  level: number
+  levelProgress: number
+  levelExp: number
+  badges: { id: string; name: string; icon: string; desc: string; unlocked: boolean }[]
+}
+
 const stats = ref<Stats | null>(null)
+const ach = ref<Achievement | null>(null)
 const loading = ref(false)
 
 const trendChartRef = ref<HTMLDivElement>()
@@ -94,8 +105,12 @@ function renderCharts(data: Stats) {
 onMounted(async () => {
   loading.value = true
   try {
-    const data = await http.get<Stats>('/stats/me')
+    const [data, achData] = await Promise.all([
+      http.get<Stats>('/stats/me'),
+      http.get<Achievement>('/stats/achievements'),
+    ])
     stats.value = data
+    ach.value = achData
     await nextTick()
     renderCharts(data)
   } finally {
@@ -146,6 +161,49 @@ onBeforeUnmount(disposeCharts)
       </el-col>
     </el-row>
 
+    <el-card v-if="ach" shadow="never" class="ach-card">
+      <template #header>成就与学习目标</template>
+      <div class="ach-top">
+        <div class="ach-item">
+          <div class="num primary">Lv.{{ ach.level }}</div>
+          <div class="label">等级 · {{ ach.exp }} 经验</div>
+          <el-progress
+            :percentage="ach.levelProgress"
+            :stroke-width="12"
+            :text-inside="true"
+            :format="() => (ach ? `${ach.exp} 经验` : '')"
+            class="ach-progress"
+          />
+        </div>
+        <div class="ach-item">
+          <div class="num warning">{{ ach.streakDays }}</div>
+          <div class="label">当前连续天数</div>
+        </div>
+        <div class="ach-item">
+          <div class="num success">{{ ach.maxStreakDays }}</div>
+          <div class="label">最长连续天数</div>
+        </div>
+        <div class="ach-item">
+          <div class="num">
+            {{ ach.badges.filter((b) => b.unlocked).length }}/{{ ach.badges.length }}
+          </div>
+          <div class="label">已解锁徽章</div>
+        </div>
+      </div>
+      <div class="badge-grid">
+        <div
+          v-for="b in ach.badges"
+          :key="b.id"
+          class="badge"
+          :class="{ locked: !b.unlocked }"
+          :title="b.desc"
+        >
+          <div class="badge-icon">{{ b.icon }}</div>
+          <div class="badge-name">{{ b.name }}</div>
+        </div>
+      </div>
+    </el-card>
+
     <el-row :gutter="16" style="margin-top: 16px">
       <el-col :span="12">
         <el-card shadow="never">
@@ -167,6 +225,50 @@ onBeforeUnmount(disposeCharts)
 </template>
 
 <style scoped>
+.ach-card {
+  margin-top: 16px;
+}
+.ach-top {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ach-item {
+  min-width: 120px;
+}
+.ach-progress {
+  max-width: 280px;
+  margin-top: 8px;
+}
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+}
+.badge {
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  transition: 0.2s;
+}
+.badge:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.badge.locked {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.badge-icon {
+  font-size: 28px;
+}
+.badge-name {
+  font-size: 12px;
+  color: #606266;
+  margin-top: 4px;
+}
 .stat {
   text-align: center;
   padding: 12px 0;

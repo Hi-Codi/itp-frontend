@@ -416,6 +416,8 @@ async function sendComment(s: Solution) {
               <el-radio-button value="python">Python</el-radio-button>
               <el-radio-button value="java">Java</el-radio-button>
               <el-radio-button value="go">Go</el-radio-button>
+              <el-radio-button value="rust">Rust</el-radio-button>
+              <el-radio-button value="pascal">Pascal</el-radio-button>
             </el-radio-group>
             <el-button type="primary" :loading="submitting" @click="handleSubmit"
               >提交代码</el-button

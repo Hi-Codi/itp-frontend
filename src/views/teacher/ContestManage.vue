@@ -5,6 +5,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { downloadCsv } from '@/utils/csv'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import { printScoreReport } from '@/utils/print'
 
 interface ProblemOption {
   id: number
@@ -39,6 +41,88 @@ const studentOptions = ref<StudentOption[]>([])
 
 const auth = useAuthStore()
 const isAdmin = computed(() => auth.role === 'admin')
+
+// ---- AI 批量点评 ----
+interface ReviewItem {
+  id: number
+  username: string
+  name: string
+  problemTitle: string
+  status: string
+  score: number
+  language: string
+}
+interface ReviewResult {
+  submissionId: number
+  username: string
+  problemTitle: string
+  status: string
+  content: string
+  error?: boolean
+}
+const reviewDialog = ref(false)
+const reviewItems = ref<ReviewItem[]>([])
+const reviewResults = ref<ReviewResult[]>([])
+const reviewIndex = ref(0)
+const reviewRunning = ref(false)
+const reviewFilter = ref('all')
+const reviewTargets = computed(() =>
+  reviewItems.value.filter((it) =>
+    reviewFilter.value === 'all' ? true : it.status !== 'accepted',
+  ),
+)
+const reviewProgress = computed(() =>
+  reviewTargets.value.length
+    ? Math.round((reviewIndex.value / reviewTargets.value.length) * 100)
+    : 0,
+)
+
+async function openReview(row: Contest) {
+  reviewRunning.value = false
+  reviewResults.value = []
+  reviewIndex.value = 0
+  reviewDialog.value = true
+  const data = await http.get<ReviewItem[]>(`/contests/${row.id}/submissions`)
+  reviewItems.value = data
+  if (!data.length) ElMessage.warning('暂无提交可点评')
+}
+
+async function startReview() {
+  const targets = reviewTargets.value
+  if (!targets.length) {
+    ElMessage.warning('没有符合筛选的提交')
+    return
+  }
+  reviewRunning.value = true
+  reviewIndex.value = 0
+  reviewResults.value = []
+  for (const it of targets) {
+    try {
+      const res = await http.post<{ content: string }>('/ai/code-review', {
+        submissionId: it.id,
+      })
+      reviewResults.value.push({
+        submissionId: it.id,
+        username: it.username,
+        problemTitle: it.problemTitle,
+        status: it.status,
+        content: res.content,
+      })
+    } catch (e: any) {
+      reviewResults.value.push({
+        submissionId: it.id,
+        username: it.username,
+        problemTitle: it.problemTitle,
+        status: it.status,
+        content: e?.message || '点评失败，请稍后重试',
+        error: true,
+      })
+    }
+    reviewIndex.value++
+  }
+  reviewRunning.value = false
+  ElMessage.success('批量点评完成')
+}
 
 const form = reactive({
   title: '',
@@ -209,8 +293,18 @@ async function viewRanking(row: Contest) {
       ? ['--- 未交 ---', ...comp.notSubmitted.map((s) => `${s.name || s.username}`)]
       : []),
   ]
+  const summary = `参与 ${comp.totalStudents} 人 ｜ 已交 ${comp.submitted.length} ｜ 未交 ${comp.notSubmitted.length} ｜ 平均 ${comp.avgScore} / ${comp.totalScore}`
+  const ranked = [...comp.submitted]
+    .sort((a, b) => b.score - a.score)
+    .map((s, i) => ({ rank: i + 1, name: s.name || s.username, score: s.score }))
   ElMessageBox.alert(lines.join('<br/>'), `「${row.title}」比赛情况`, {
     dangerouslyUseHTMLString: true,
+    showCancelButton: true,
+    cancelButtonText: '打印成绩单',
+    confirmButtonText: '关闭',
+    callback: (action: string) => {
+      if (action === 'cancel') printScoreReport(`「${row.title}」比赛成绩单`, ranked, summary)
+    },
   })
 }
 
@@ -306,11 +400,12 @@ onMounted(() => {
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="340" fixed="right">
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
           <el-button size="small" type="success" plain @click="viewRanking(row)">排名</el-button>
           <el-button size="small" type="warning" plain @click="exportScore(row)">导出</el-button>
+          <el-button size="small" type="primary" plain @click="openReview(row)">AI 点评</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -434,11 +529,51 @@ onMounted(() => {
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="reviewDialog" title="🤖 AI 批量点评" width="720px">
+      <div v-if="reviewItems.length" class="review-bar">
+        <span>共 {{ reviewItems.length }} 条提交</span>
+        <el-radio-group v-model="reviewFilter" size="small">
+          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="wrong">仅非 AC</el-radio-button>
+        </el-radio-group>
+        <el-button type="primary" :loading="reviewRunning" @click="startReview">
+          {{ reviewRunning ? `点评中 ${reviewIndex}/${reviewTargets.length}` : '开始批量点评' }}
+        </el-button>
+      </div>
+      <el-progress
+        v-if="reviewRunning"
+        :percentage="reviewProgress"
+        :stroke-width="14"
+        style="margin: 12px 0"
+      />
+      <el-empty
+        v-if="!reviewRunning && !reviewResults.length && reviewItems.length"
+        description="点击「开始批量点评」逐条生成 AI 点评"
+      />
+      <el-collapse v-if="reviewResults.length">
+        <el-collapse-item
+          v-for="r in reviewResults"
+          :key="r.submissionId"
+          :title="`${r.username} · ${r.problemTitle} · ${r.status}`"
+        >
+          <el-alert v-if="r.error" type="error" :title="r.content" :closable="false" />
+          <MarkdownRenderer v-else :content="r.content" />
+        </el-collapse-item>
+      </el-collapse>
+    </el-dialog>
   </el-card>
 </template>
 
 <style scoped>
 .toolbar {
   margin-bottom: 16px;
+}
+.review-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
 }
 </style>
