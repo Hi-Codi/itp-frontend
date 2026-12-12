@@ -30,6 +30,7 @@ interface Problem {
   timeLimit: number
   memoryLimit: number
   testCases: TestCase[]
+  hiddenCaseCount: number
   isFavorite?: boolean
   isWrong?: boolean
   acCount?: number
@@ -78,7 +79,6 @@ func main() {
 }`
 
 const sampleCases = computed(() => problem.value?.testCases.filter((t) => t.isSample) ?? [])
-const hiddenCases = computed(() => problem.value?.testCases.filter((t) => !t.isSample) ?? [])
 
 onMounted(async () => {
   loading.value = true
@@ -338,8 +338,8 @@ async function sendComment(s: Solution) {
             <MarkdownRenderer :content="problem.hint" />
           </template>
 
-          <div v-if="hiddenCases.length" class="hide-tip">
-            该题另有 {{ hiddenCases.length }} 组评测数据。
+          <div v-if="problem.hiddenCaseCount > 0" class="hide-tip">
+            该题另有 {{ problem.hiddenCaseCount }} 组评测数据。
           </div>
 
           <el-divider />

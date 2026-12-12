@@ -13,6 +13,7 @@ interface JudgeItem {
   status: string
   timeMs: number
   memoryKb: number
+  isSample?: boolean
   input?: string
   expected?: string
   actual?: string
@@ -220,6 +221,16 @@ async function openDiff(baseId: number) {
       <h4>评测详情</h4>
       <el-table v-if="sub.judgeDetail?.length" :data="sub.judgeDetail" size="small">
         <el-table-column prop="caseId" label="用例" width="80" />
+        <el-table-column label="类型" width="90">
+          <template #default="{ row }">
+            <el-tag
+              :type="row.isSample === false ? 'info' : row.isSample === true ? 'success' : 'warning'"
+              size="small"
+            >
+              {{ row.isSample === false ? '隐藏' : row.isSample === true ? '样例' : '未知' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="结果" width="130">
           <template #default="{ row }">
             <el-tag :type="detailStatusMap[row.status]?.type" size="small">
