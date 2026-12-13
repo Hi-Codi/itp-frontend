@@ -6,6 +6,10 @@
     // Extra safety for array and object lookups, but may have false positives.
     "noUncheckedIndexedAccess": true,
 
+    // `force` 会把 .d.ts 也当成模块，导致 `declare module 'xxx'` 退化为模块扩展而失效；
+    // 这里用 `auto` 让 src/types/*.d.ts 中的环境模块声明（如 markdown-it-texmath）正常生效。
+    "moduleDetection": "auto",
+
     // Path mapping for cleaner imports.
     "paths": {
       "@/*": ["./src/*"]

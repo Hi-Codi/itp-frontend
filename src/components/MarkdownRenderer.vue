@@ -39,13 +39,30 @@ md.renderer.rules.fence = (tokens, idx) => {
   return `<pre class="hljs"><code>${md.utils.escapeHtml(code)}</code></pre>`
 }
 
-const props = defineProps<{ content: string }>()
+const props = withDefaults(
+  defineProps<{
+    content: string
+    /** 限高像素值，传入后超出部分裁剪（用于列表卡片、表格单元格等紧凑场景） */
+    maxHeight?: number
+    /** 禁用内容中的链接点击（避免破坏外层可点击卡片的跳转） */
+    disableLinks?: boolean
+  }>(),
+  { maxHeight: undefined, disableLinks: false },
+)
 
 const html = computed(() => md.render(props.content ?? ''))
+const clampStyle = computed(() =>
+  props.maxHeight ? { maxHeight: `${props.maxHeight}px`, overflow: 'hidden' } : undefined,
+)
 </script>
 
 <template>
-  <div class="markdown-body" v-html="html"></div>
+  <div
+    class="markdown-body"
+    :class="{ 'is-link-disabled': disableLinks, 'is-clamped': Boolean(maxHeight) }"
+    :style="clampStyle"
+    v-html="html"
+  ></div>
 </template>
 
 <style scoped>
@@ -89,6 +106,21 @@ const html = computed(() => md.render(props.content ?? ''))
 }
 .markdown-body :deep(a:hover) {
   text-decoration: underline;
+}
+.markdown-body.is-link-disabled :deep(a) {
+  pointer-events: none;
+}
+.markdown-body.is-clamped :deep(h1),
+.markdown-body.is-clamped :deep(h2),
+.markdown-body.is-clamped :deep(h3),
+.markdown-body.is-clamped :deep(h4) {
+  font-size: 1.1em;
+  margin: 0.4em 0 0.3em;
+}
+.markdown-body.is-clamped :deep(p),
+.markdown-body.is-clamped :deep(ul),
+.markdown-body.is-clamped :deep(ol) {
+  margin: 0.25em 0;
 }
 .markdown-body :deep(code) {
   background: #f5f7fa;

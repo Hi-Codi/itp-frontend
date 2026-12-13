@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import http from '@/api/http'
+import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 
 interface Course {
   id: number
@@ -38,7 +39,10 @@ onMounted(async () => {
         @click="router.push(`/student/courses/${item.id}`)"
       >
         <h3>{{ item.title }}</h3>
-        <p class="desc">{{ item.description }}</p>
+        <div v-if="item.description" class="desc">
+          <MarkdownRenderer :content="item.description" :max-height="96" disable-links />
+        </div>
+        <div v-else class="desc desc-empty">暂无简介</div>
         <p class="foot">进入课程 →</p>
       </el-card>
     </div>
@@ -60,6 +64,14 @@ onMounted(async () => {
 .desc {
   color: #606266;
   min-height: 40px;
+  margin-bottom: 8px;
+}
+.desc :deep(.markdown-body) {
+  color: #606266;
+}
+.desc-empty {
+  font-size: 13px;
+  color: #c0c4cc;
 }
 .foot {
   color: #409eff;

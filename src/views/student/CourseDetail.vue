@@ -76,7 +76,9 @@ onMounted(async () => {
       <div class="head">
         <h2>{{ course.title }}</h2>
       </div>
-      <p class="desc">{{ course.description }}</p>
+      <div v-if="course.description" class="desc">
+        <MarkdownRenderer :content="course.description" />
+      </div>
 
       <el-row :gutter="16">
         <el-col :span="7">
@@ -165,6 +167,10 @@ onMounted(async () => {
   align-items: center;
 }
 .desc {
+  color: #606266;
+  margin-bottom: 12px;
+}
+.desc :deep(.markdown-body) {
   color: #606266;
 }
 .lesson-menu {

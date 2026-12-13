@@ -222,7 +222,14 @@ onMounted(fetchList)
     <el-table :data="list" v-loading="loading">
       <el-table-column prop="id" label="编号" width="80" />
       <el-table-column prop="title" label="标题" min-width="200" />
-      <el-table-column prop="description" label="说明" min-width="240" show-overflow-tooltip />
+      <el-table-column label="说明" min-width="240">
+        <template #default="{ row }">
+          <div v-if="row.description" class="cell-markdown">
+            <MarkdownRenderer :content="row.description" :max-height="56" disable-links />
+          </div>
+          <span v-else class="cell-empty">-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="课时数" width="100">
         <template #default="{ row }">{{ row.lessons?.length ?? 0 }}</template>
       </el-table-column>
@@ -254,7 +261,12 @@ onMounted(fetchList)
               >预览</el-link
             ></template
           >
-          <el-input v-model="courseForm.description" type="textarea" :rows="3" />
+          <el-input
+            v-model="courseForm.description"
+            type="textarea"
+            :rows="3"
+            placeholder="支持 Markdown 语法"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -421,5 +433,12 @@ onMounted(fetchList)
 }
 .practice-item {
   cursor: pointer;
+}
+.cell-markdown :deep(.markdown-body) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cell-empty {
+  color: #c0c4cc;
 }
 </style>
