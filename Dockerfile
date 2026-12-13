@@ -2,7 +2,8 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+# 固定 pnpm 主版本，避免 corepack 在无 packageManager 字段时行为不一致
+RUN npm install -g pnpm@12 && pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
