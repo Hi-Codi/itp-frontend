@@ -60,26 +60,47 @@ function openEdit(row: User) {
 }
 
 async function save() {
-  if (!form.username) {
+  const username = form.username.trim()
+  const email = form.email.trim()
+  if (!username) {
     ElMessage.warning('请填写用户名')
+    return
+  }
+  if (username.length < 3) {
+    ElMessage.warning('用户名至少 3 位')
+    return
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    ElMessage.warning('邮箱格式不正确')
     return
   }
   if (!editingId.value && !form.password) {
     ElMessage.warning('请填写初始密码')
     return
   }
+  if (form.password && form.password.length < 6) {
+    ElMessage.warning('密码至少 6 位')
+    return
+  }
   saving.value = true
   try {
+    const base = {
+      // 空姓名不提交，交给后端回退为用户名
+      name: form.name.trim() || undefined,
+      // 空邮箱是合法值，后端会按未填写处理
+      email,
+      role: form.role,
+    }
     if (editingId.value) {
-      const payload: Record<string, unknown> = {
-        name: form.name,
-        email: form.email,
-        role: form.role,
-      }
+      const payload: Record<string, unknown> = { ...base }
       if (form.password) payload.password = form.password
       await http.patch(`/users/${editingId.value}`, payload)
     } else {
-      await http.post('/users', form)
+      await http.post('/users', {
+        username,
+        password: form.password,
+        ...base,
+      })
     }
     ElMessage.success('保存成功')
     dialogVisible.value = false
