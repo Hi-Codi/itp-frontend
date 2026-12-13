@@ -78,7 +78,22 @@ func main() {
     // 在这里编写你的代码
 }`
 
-const sampleCases = computed(() => problem.value?.testCases.filter((t) => t.isSample) ?? [])
+const sampleCases = computed(() => {
+  const list = problem.value?.testCases.filter((t) => t.isSample) ?? []
+  if (list.length) return list
+  // 兼容旧题目：只有 sampleInput/sampleOutput，没有样例测试点
+  if (problem.value?.sampleInput || problem.value?.sampleOutput) {
+    return [
+      {
+        id: -1,
+        input: problem.value.sampleInput,
+        expectedOutput: problem.value.sampleOutput,
+        isSample: true,
+      },
+    ]
+  }
+  return []
+})
 
 onMounted(async () => {
   loading.value = true
